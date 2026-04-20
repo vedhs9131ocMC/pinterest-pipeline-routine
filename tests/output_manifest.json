@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "pin_id": "kitchen_2026-04-21_rice-cooker_dash_v1",
+  "generated_at": "2026-04-20T15:25:56.388643+00:00",
+  "product": {
+    "asin": "B0FT46M9XR",
+    "brand": "Dash",
+    "price": 26.7,
+    "price_tier": "budget"
+  },
+  "pin_attributes": {
+    "template_variant": "style_1_budget",
+    "hook_angle": "price"
+  },
+  "posting": {
+    "board": "Kitchen Finds",
+    "slot": 1
+  },
+  "pinterest": {
+    "pin_id_after_post": null,
+    "pin_url": null,
+    "posted_at": null
+  },
+  "performance": {
+    "saves": null,
+    "clicks": null,
+    "impressions": null,
+    "last_polled": null,
+    "score": null
+  }
+}

@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+credentials/
+*.credentials.json
+*.token
+*.pem
+
+# Pipeline output
+output/
+tmp/
+/tmp/
+/rendered/
+/downloads/
+
+# Playwright
+ms-playwright/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+test_output/
+*.test.png
