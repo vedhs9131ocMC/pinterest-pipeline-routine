@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pinterest Pin PoC</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    width: 1000px;
+    height: 1500px;
+    font-family: 'Inter', sans-serif;
+    background: #FFF8F0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .pin {
+    width: 1000px;
+    height: 1500px;
+    position: relative;
+    background: linear-gradient(180deg, #FFF8F0 0%, #FFE8D6 50%, #FFD4A8 100%);
+    overflow: hidden;
+  }
+
+  /* Diagonal orange accent bars */
+  .accent-bar {
+    position: absolute;
+    width: 1400px;
+    height: 60px;
+    background: #FF6B35;
+    transform: rotate(-8deg);
+  }
+  .accent-bar.top { top: 80px; left: -200px; opacity: 0.15; }
+  .accent-bar.bottom { bottom: 180px; right: -200px; opacity: 0.15; }
+
+  /* Header */
+  .header {
+    position: absolute;
+    top: 60px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    z-index: 10;
+  }
+
+  .category-pill {
+    display: inline-block;
+    background: #1A1A1A;
+    color: #FFF;
+    padding: 10px 28px;
+    border-radius: 50px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .main-title {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: 92px;
+    line-height: 0.95;
+    color: #1A1A1A;
+    letter-spacing: -2px;
+    margin-bottom: 10px;
+  }
+
+  .main-title .highlight {
+    color: #FF6B35;
+    display: block;
+  }
+
+  .subtitle {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1A1A1A;
+    margin-top: 16px;
+  }
+
+  .subtitle .amazon-badge {
+    background: #FF9900;
+    color: #1A1A1A;
+    padding: 4px 14px;
+    border-radius: 6px;
+    font-weight: 800;
+    margin-left: 6px;
+  }
+
+  /* Product image container — crops bottom banner */
+  .product-wrap {
+    position: absolute;
+    top: 470px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 680px;
+    height: 540px;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    background: #FFF;
+  }
+
+  .product-wrap img {
+    width: 100%;
+    height: 180%;
+    object-fit: cover;
+    object-position: center 28%;
+    /* Image has "HOT & READY" banner at bottom — crop aggressively */
+  }
+
+  /* Rating badge — top left of product */
+  .rating-badge {
+    position: absolute;
+    top: 455px;
+    left: 100px;
+    background: #1A1A1A;
+    color: #FFF;
+    padding: 16px 24px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+    transform: rotate(-6deg);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+
+  .rating-badge .stars { color: #FFD700; font-size: 28px; }
+  .rating-badge .rating-num { font-weight: 900; font-size: 30px; }
+  .rating-badge .rating-text { font-size: 14px; line-height: 1.2; }
+
+  /* Starburst badge — top right */
+  .starburst {
+    position: absolute;
+    top: 430px;
+    right: 60px;
+    width: 200px;
+    height: 200px;
+    z-index: 20;
+  }
+
+  .starburst svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(15deg);
+    filter: drop-shadow(0 8px 20px rgba(255,107,53,0.4));
+  }
+
+  .starburst-text {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #FFF;
+    font-family: 'Archivo Black', sans-serif;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  .starburst-text .line1 { font-size: 32px; letter-spacing: 1px; line-height: 1; }
+  .starburst-text .line2 { font-size: 18px; letter-spacing: 2px; margin-top: 4px; opacity: 0.95; }
+
+  /* Features list */
+  .features {
+    position: absolute;
+    bottom: 290px;
+    left: 60px;
+    right: 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 24px;
+    z-index: 10;
+  }
+
+  .feature {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,255,255,0.7);
+    backdrop-filter: blur(10px);
+    padding: 12px 18px;
+    border-radius: 14px;
+    border: 2px solid rgba(255,107,53,0.2);
+  }
+
+  .feature-icon {
+    width: 32px;
+    height: 32px;
+    background: #FF6B35;
+    color: #FFF;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+  .feature-text {
+    font-size: 17px;
+    font-weight: 700;
+    color: #1A1A1A;
+  }
+
+  /* Price banner */
+  .price-banner {
+    position: absolute;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1A1A1A;
+    color: #FFF;
+    padding: 20px 40px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+  }
+
+  .price-banner .label {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  .price-banner .price {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: 52px;
+    color: #FF6B35;
+    line-height: 1;
+  }
+
+  .price-banner .price .cents { font-size: 28px; }
+
+  /* CTA footer */
+  .cta {
+    position: absolute;
+    bottom: 40px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+  }
+
+  .cta-text {
+    font-size: 22px;
+    font-weight: 800;
+    color: #1A1A1A;
+    letter-spacing: 1px;
+  }
+
+  .cta-text .arrow {
+    color: #FF6B35;
+    margin-left: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="pin">
+  <div class="accent-bar top"></div>
+  <div class="accent-bar bottom"></div>
+
+  <div class="header">
+    <div class="category-pill">Kitchen Essentials</div>
+    <h1 class="main-title">
+      PERFECT RICE
+      <span class="highlight">IN 20 MINUTES</span>
+    </h1>
+    <div class="subtitle">Top pick on <span class="amazon-badge">amazon</span></div>
+  </div>
+
+  <div class="rating-badge">
+    <div class="stars">&#9733;</div>
+    <div>
+      <div class="rating-num">4.4</div>
+      <div class="rating-text">46,919<br>reviews</div>
+    </div>
+  </div>
+
+  <div class="starburst">
+    <svg viewBox="0 0 200 200">
+      <polygon fill="#FF6B35" points="100,0 115,25 140,10 130,40 160,35 145,60 175,70 150,85 180,100 150,115 175,130 145,140 160,165 130,160 140,190 115,175 100,200 85,175 60,190 70,160 40,165 55,140 25,130 50,115 20,100 50,85 25,70 55,60 40,35 70,40 60,10 85,25"/>
+    </svg>
+    <div class="starburst-text">
+      <div class="line1">BEST</div>
+      <div class="line2">UNDER $30</div>
+    </div>
+  </div>
+
+  <div class="product-wrap">
+    <img src="dash_product_full.jpg" alt="Dash Mini Rice Cooker">
+  </div>
+
+  <div class="features">
+    <div class="feature">
+      <div class="feature-icon">&#10003;</div>
+      <div class="feature-text">2-Cup Capacity</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">&#10003;</div>
+      <div class="feature-text">Keep Warm Mode</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">&#10003;</div>
+      <div class="feature-text">One-Touch Cook</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">&#10003;</div>
+      <div class="feature-text">Nonstick Pot</div>
+    </div>
+  </div>
+
+  <div class="price-banner">
+    <div class="label">Only</div>
+    <div class="price">$26<span class="cents">.70</span></div>
+  </div>
+
+  <div class="cta">
+    <div class="cta-text">SHOP NOW<span class="arrow">&rarr;</span></div>
+  </div>
+</div>
+</body>
+</html>
