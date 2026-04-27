@@ -15,6 +15,7 @@ HEADERS = {
     'Referer': 'https://www.google.com/',
     'DNT': '1',
     'Connection': 'keep-alive',
+    'Cookie': 'i18n-prefs=USD; lc-main=en_US',
 }
 
 

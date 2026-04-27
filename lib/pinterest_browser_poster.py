@@ -1,0 +1,439 @@
+"""
+pinterest_browser_poster.py — Post Pinterest pins via Playwright browser automation.
+
+Uses an exported storage_state.json to bypass login (no credentials at runtime).
+Designed for headless+stealth operation on a VPS, with headed mode for debugging.
+
+Selectors are deliberately multi-fallback because Pinterest's DOM changes often.
+On failure the page screenshot is saved to data/debug/ for inspection.
+
+Usage:
+    with PinterestBrowserPoster(state_path="data/pinterest_session.json") as poster:
+        url = poster.create_pin(
+            image_path="assets/poc_pin_dash_mini.png",
+            title="Dash Mini Waffle Maker",
+            description="...",
+            destination_url="https://www.amazon.com/dp/...",
+            board_name="Kitchen Finds",
+        )
+"""
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+from playwright.sync_api import (
+    Browser,
+    BrowserContext,
+    Page,
+    Playwright,
+    TimeoutError as PlaywrightTimeoutError,
+    sync_playwright,
+)
+
+logger = logging.getLogger(__name__)
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+PINTEREST_HOME = "https://www.pinterest.com/"
+PIN_BUILDER_URL = "https://www.pinterest.com/pin-creation-tool/"
+
+STEALTH_INIT_SCRIPT = """
+// Hide webdriver flag
+Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+
+// Add chrome runtime
+window.chrome = window.chrome || { runtime: {} };
+
+// Plugins length > 0
+Object.defineProperty(navigator, 'plugins', {
+  get: () => [1, 2, 3, 4, 5],
+});
+
+// Languages
+Object.defineProperty(navigator, 'languages', {
+  get: () => ['en-US', 'en'],
+});
+"""
+
+
+class PinterestPosterError(Exception):
+    pass
+
+
+class PinterestBrowserPoster:
+    def __init__(
+        self,
+        state_path: str | Path,
+        headless: bool = True,
+        viewport: tuple[int, int] = (1280, 800),
+        slow_mo_ms: int = 0,
+        debug_dir: str | Path | None = None,
+    ) -> None:
+        self.state_path = Path(state_path)
+        if not self.state_path.exists():
+            raise PinterestPosterError(f"storage_state not found: {state_path}")
+        self.headless = headless
+        self.viewport = viewport
+        self.slow_mo_ms = slow_mo_ms
+        self.debug_dir = Path(debug_dir) if debug_dir else self.state_path.parent / "debug"
+        self.debug_dir.mkdir(parents=True, exist_ok=True)
+
+        self._pw: Optional[Playwright] = None
+        self._browser: Optional[Browser] = None
+        self._context: Optional[BrowserContext] = None
+        self._page: Optional[Page] = None
+
+    def __enter__(self):
+        self.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop()
+
+    def start(self) -> None:
+        self._pw = sync_playwright().start()
+        self._browser = self._pw.chromium.launch(
+            headless=self.headless,
+            slow_mo=self.slow_mo_ms,
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--disable-dev-shm-usage",
+                "--no-sandbox",
+            ],
+        )
+        self._context = self._browser.new_context(
+            storage_state=str(self.state_path),
+            viewport={"width": self.viewport[0], "height": self.viewport[1]},
+            user_agent=USER_AGENT,
+            locale="en-US",
+        )
+        self._context.add_init_script(STEALTH_INIT_SCRIPT)
+        self._page = self._context.new_page()
+
+    def stop(self) -> None:
+        try:
+            if self._context:
+                self._context.close()
+            if self._browser:
+                self._browser.close()
+            if self._pw:
+                self._pw.stop()
+        finally:
+            self._page = self._browser = self._context = self._pw = None
+
+    @property
+    def page(self) -> Page:
+        if not self._page:
+            raise PinterestPosterError("Call start() before using page")
+        return self._page
+
+    def _save_debug_artifact(self, label: str) -> Path:
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        path = self.debug_dir / f"{ts}_{label}.png"
+        try:
+            self.page.screenshot(path=str(path), full_page=True)
+            logger.warning(f"Saved debug screenshot: {path}")
+        except Exception as e:
+            logger.error(f"Could not save debug screenshot: {e}")
+        return path
+
+    def verify_logged_in(self, timeout_ms: int = 15000) -> bool:
+        page = self.page
+        page.goto(PINTEREST_HOME, wait_until="domcontentloaded")
+        try:
+            page.wait_for_selector(
+                '[data-test-id="header-profile"], '
+                '[data-test-id="header-profile-button"], '
+                'div[aria-label*="profile" i][role="button"]',
+                timeout=timeout_ms,
+            )
+            return True
+        except PlaywrightTimeoutError:
+            self._save_debug_artifact("login_check_failed")
+            return False
+
+    def create_pin(
+        self,
+        image_path: str | Path,
+        title: str,
+        description: str,
+        destination_url: str,
+        board_name: str,
+    ) -> str:
+        page = self.page
+        image_path = Path(image_path)
+        if not image_path.exists():
+            raise PinterestPosterError(f"image not found: {image_path}")
+
+        if not self.verify_logged_in():
+            raise PinterestPosterError("Not logged in — session may have expired")
+
+        # Navigate to pin builder
+        logger.info("Navigating to pin builder")
+        page.goto(PIN_BUILDER_URL, wait_until="domcontentloaded")
+        page.wait_for_timeout(2500)
+
+        # Upload image — file input is hidden but exists in DOM
+        logger.info(f"Uploading image: {image_path}")
+        try:
+            file_input = page.locator('input[type="file"]').first
+            file_input.set_input_files(str(image_path))
+        except Exception as e:
+            self._save_debug_artifact("upload_failed")
+            raise PinterestPosterError(f"image upload failed: {e}") from e
+
+        page.wait_for_timeout(4000)  # let upload + preview render
+
+        # --- Title ---
+        logger.info("Filling title")
+        title_filled = self._fill_first_visible(
+            [
+                'input[placeholder*="title" i]',
+                'textarea[placeholder*="title" i]',
+                '[data-test-id="pin-draft-title"] input',
+                '[data-test-id="pin-draft-title"] textarea',
+                '[data-test-id="pin-draft-title"] [contenteditable="true"]',
+                'div[contenteditable="true"][aria-label*="title" i]',
+                '[contenteditable="true"][aria-placeholder*="title" i]',
+            ],
+            title,
+        )
+        if not title_filled:
+            self._save_debug_artifact("title_not_found")
+            raise PinterestPosterError("Could not find title field")
+
+        # --- Description ---
+        logger.info("Filling description")
+        desc_filled = self._fill_first_visible(
+            [
+                'textarea[placeholder*="description" i]',
+                'textarea[placeholder*="detailed" i]',
+                '[data-test-id="pin-draft-description"] textarea',
+                '[data-test-id="pin-draft-description"] [contenteditable="true"]',
+                'div[contenteditable="true"][aria-label*="description" i]',
+                '[contenteditable="true"][aria-placeholder*="description" i]',
+            ],
+            description,
+        )
+        if not desc_filled:
+            self._save_debug_artifact("desc_not_found")
+            raise PinterestPosterError("Could not find description field")
+
+        # --- Destination link ---
+        logger.info("Filling destination URL")
+        link_filled = self._fill_first_visible(
+            [
+                'input[placeholder*="link" i]',
+                'input[placeholder*="add a link" i]',
+                '[data-test-id="pin-draft-link"] input',
+                'input[type="url"]',
+            ],
+            destination_url,
+        )
+        if not link_filled:
+            self._save_debug_artifact("link_not_found")
+            raise PinterestPosterError("Could not find destination link field")
+
+        page.wait_for_timeout(800)
+
+        # --- Board selector ---
+        logger.info(f"Selecting board: {board_name}")
+        board_btn_selectors = [
+            '[data-test-id="board-dropdown-select-button"]',
+            'button:has-text("Choose a board")',
+            'button:has-text("Select")',
+            '[aria-label*="board" i][role="button"]',
+        ]
+        board_btn = self._first_visible(board_btn_selectors)
+        if not board_btn:
+            self._save_debug_artifact("board_button_not_found")
+            raise PinterestPosterError("Could not find board selector button")
+        board_btn.click()
+        page.wait_for_timeout(1500)
+
+        # Search for the board if a search input appears
+        search_input = self._first_visible(
+            [
+                'input[placeholder*="Search" i]',
+                'input[type="search"]',
+                'input[aria-label*="search" i]',
+            ],
+            timeout_ms=2000,
+        )
+        if search_input:
+            search_input.fill(board_name)
+            page.wait_for_timeout(1000)
+
+        # Click the matching board option
+        board_option = None
+        # Strategy 1: role=button with exact name
+        try:
+            cand = page.get_by_role("button", name=board_name, exact=True).first
+            cand.wait_for(state="visible", timeout=3000)
+            board_option = cand
+        except Exception:
+            pass
+        # Strategy 2: any element containing exact board name text
+        if not board_option:
+            try:
+                cand = page.locator(f'div[role="button"]:has-text("{board_name}")').first
+                cand.wait_for(state="visible", timeout=3000)
+                board_option = cand
+            except Exception:
+                pass
+        # Strategy 3: get_by_text fallback
+        if not board_option:
+            try:
+                cand = page.get_by_text(board_name, exact=True).first
+                cand.wait_for(state="visible", timeout=3000)
+                board_option = cand
+            except Exception:
+                pass
+
+        if not board_option:
+            self._save_debug_artifact("board_option_not_found")
+            raise PinterestPosterError(f"Could not find board option: {board_name}")
+
+        board_option.click()
+        page.wait_for_timeout(1500)
+
+        # Diagnostic: capture state right before publish
+        self._save_debug_artifact("pre_publish_state")
+
+        # --- Publish ---
+        logger.info("Clicking publish")
+        # Prefer the top-bar Publish button (NOT the board-dropdown's save button)
+        publish_btn = None
+        try:
+            cand = page.get_by_role("button", name="Publish", exact=True).last
+            cand.wait_for(state="visible", timeout=4000)
+            publish_btn = cand
+        except Exception:
+            pass
+        if not publish_btn:
+            publish_btn = self._first_visible(
+                [
+                    'button:has-text("Publish")',
+                    '[data-test-id="board-dropdown-save-button"]',
+                    'button[type="submit"]',
+                ]
+            )
+        if not publish_btn:
+            self._save_debug_artifact("publish_not_found")
+            raise PinterestPosterError("Could not find publish button")
+        publish_btn.click()
+        page.wait_for_timeout(2000)
+        self._save_debug_artifact("post_publish_click")
+
+        # --- Wait for success ---
+        # Pinterest 2026 flow: publish click does NOT redirect to /pin/.
+        # Instead a bottom toast "Your Pin has been published!" with [View] button appears,
+        # and the left sidebar updates "Pin drafts (N)" with item "Publish Complete".
+        logger.info("Waiting for publish confirmation")
+        confirmed = False
+        success_signals = [
+            'text=/your pin has been published/i',
+            'text=/pin was published/i',
+            'text=/pin has been saved/i',
+            'text=/publish complete/i',
+            'a:has-text("View")',
+        ]
+        for selector in success_signals:
+            try:
+                page.wait_for_selector(selector, timeout=10000)
+                logger.info(f"Publish confirmed via signal: {selector}")
+                confirmed = True
+                break
+            except PlaywrightTimeoutError:
+                continue
+
+        if not confirmed:
+            try:
+                page.wait_for_url("**/pin/**", timeout=5000)
+                confirmed = True
+                logger.info("Publish confirmed via URL change")
+            except PlaywrightTimeoutError:
+                pass
+
+        if not confirmed:
+            self._save_debug_artifact("publish_no_confirmation")
+            raise PinterestPosterError("Publish clicked but no confirmation seen")
+
+        published_url = page.url
+        if "/pin/" not in published_url:
+            view_btn = self._first_visible(
+                [
+                    'a:has-text("View")',
+                    'a:has-text("See it now")',
+                    'a:has-text("View pin")',
+                    'a:has-text("Go to pin")',
+                ],
+                timeout_ms=5000,
+            )
+            if view_btn:
+                try:
+                    view_btn.click()
+                    page.wait_for_url("**/pin/**", timeout=10000)
+                    published_url = page.url
+                except (PlaywrightTimeoutError, Exception) as e:
+                    logger.warning(f"View button click did not navigate to pin: {e}")
+
+        if "/pin/" not in published_url:
+            logger.info("Falling back to _created profile to find latest pin URL")
+            try:
+                page.goto("https://www.pinterest.com/vedhs9131/_created/", wait_until="domcontentloaded")
+                page.wait_for_timeout(4000)
+                latest = page.locator('a[href*="/pin/"]').first
+                latest.wait_for(state="attached", timeout=8000)
+                href = latest.get_attribute("href")
+                if href and "/pin/" in href:
+                    published_url = href if href.startswith("http") else f"https://www.pinterest.com{href}"
+            except Exception as e:
+                logger.warning(f"Created-profile fallback failed: {e}")
+
+        if "/pin/" not in published_url:
+            self._save_debug_artifact("no_pin_url")
+            raise PinterestPosterError(
+                f"Pin posted (toast confirmed) but URL not detected. Last URL: {published_url}"
+            )
+
+        logger.info(f"Pin published: {published_url}")
+        return published_url
+
+    # --- helpers ---
+
+    def _first_visible(self, selectors: list[str], timeout_ms: int = 4000):
+        page = self.page
+        deadline = time.time() + (timeout_ms / 1000.0)
+        for sel in selectors:
+            remaining = max(0, deadline - time.time())
+            try:
+                loc = page.locator(sel).first
+                loc.wait_for(state="visible", timeout=int(remaining * 1000) or 100)
+                return loc
+            except Exception:
+                continue
+        return None
+
+    def _fill_first_visible(self, selectors: list[str], value: str) -> bool:
+        loc = self._first_visible(selectors, timeout_ms=6000)
+        if not loc:
+            return False
+        try:
+            loc.click()
+            self.page.wait_for_timeout(200)
+            loc.fill(value)
+            return True
+        except Exception:
+            try:
+                loc.type(value, delay=20)
+                return True
+            except Exception:
+                return False

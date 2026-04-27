@@ -16,6 +16,9 @@ credentials/
 *.credentials.json
 *.token
 *.pem
+data/pinterest_session.json
+data/debug/
+data/batch-results.log
 
 # Pipeline output
 output/

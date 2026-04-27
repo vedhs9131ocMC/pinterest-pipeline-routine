@@ -31,6 +31,7 @@ def make_headers():
         "Referer": "https://www.google.com/",
         "DNT": "1",
         "Upgrade-Insecure-Requests": "1",
+        "Cookie": "i18n-prefs=USD; lc-main=en_US",
     }
 
 
@@ -198,23 +199,18 @@ def scrape_product(asin):
 
     # Brand
     brand = ''
-    brand_el = soup.find('span', id='bylineInfo')
+    # Primary: Product Overview table cell (cleanest value: "DASH")
+    brand_el = soup.select_one('tr.po-brand td.po-break-word, tr.po-brand .po-break-word')
     if brand_el:
-        # Try anchor text first (most reliable — "Visit the Instant Pot Store")
-        a_el = brand_el.find('a')
-        if a_el:
-            raw = a_el.get_text(strip=True)
+        brand = brand_el.get_text(strip=True)
+    # Fallback: bylineInfo anchor ("Visit the DASH Store" / "Brand: DASH")
+    if not brand or brand.lower() == 'brand':
+        byline = soup.select_one('a#bylineInfo, span#bylineInfo')
+        if byline:
+            raw = byline.get_text(strip=True)
             brand = re.sub(r'^Visit the\s*', '', raw, flags=re.IGNORECASE).strip()
             brand = re.sub(r'\s+Store$', '', brand, flags=re.IGNORECASE).strip()
-        if not brand or brand.lower() == 'brand':
-            raw = brand_el.get_text(strip=True)
-            brand = re.sub(r'^[Bb]rand:\s*', '', raw).strip()
-            brand = re.sub(r'^Visit the\s*', '', brand, flags=re.IGNORECASE).strip()
-            brand = re.sub(r'\s+Store$', '', brand, flags=re.IGNORECASE).strip()
-    if not brand or brand.lower() == 'brand':
-        brand_row = soup.select_one('tr.po-brand td span.a-size-base')
-        if brand_row:
-            brand = brand_row.get_text(strip=True)
+            brand = re.sub(r'^[Bb]rand:\s*', '', brand).strip()
     if not brand or brand.lower() == 'brand':
         brand = ''
 
