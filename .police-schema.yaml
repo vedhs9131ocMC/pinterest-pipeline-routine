@@ -1,0 +1,40 @@
+# Police watchdog schema for Pinterest pipeline.
+# Police reads this file at runtime to derive detection rules + routing.
+# Companion human-readable doc: vault/meta/sop/SOP_pinterest_pipeline.md
+# Schema version: v1
+
+watchlist_id: pinterest-pipeline
+surface: openclaw-vps
+
+heartbeats:
+  - id: pinterest-publish-cron
+    log: /var/log/pinterest-pipeline/heartbeat.log
+    max_age_hours: 8
+    on_dead:
+      chain_id: pinterest-pipeline-dead-heartbeat
+      severity: high
+      summary_template: "Heartbeat dead. No publish-cron fire in {age_h:.1f}h"
+      recovery_action: "See SOP_pinterest_pipeline.md Troubleshooting 'publish heartbeat dead'. SSH check: tail /var/log/pinterest-pipeline/heartbeat.log + crontab -l | grep pinterest"
+
+  - id: pinterest-content-gen
+    log: /var/log/pinterest-pipeline/content-gen-heartbeat.log
+    max_age_hours: 26
+    on_dead:
+      chain_id: pinterest-content-gen-stale
+      severity: high
+      summary_template: "Content-gen stale. No daily run in {age_h:.1f}h"
+      recovery_action: "See SOP_pinterest_pipeline.md Troubleshooting 'content-gen stale'. SSH + re-run: cd /root/repos/pinterest-pipeline-routine && source venv/bin/activate && python scripts/daily_content_gen.py"
+
+queue_state:
+  repo_path: /root/repos/pinterest-pipeline-routine
+  rules:
+    - id: pinterest-queue-empty
+      when:
+        queue_count: 0
+        pending_count: 0
+        posted_count_min: 1
+      severity: high
+      summary_template: "Both pending+queue empty; cron healthy; last posted {posted_age_s:.0f}s ago"
+      recovery_action: "See SOP_pinterest_pipeline.md Troubleshooting 'queue+pending both empty'. Likely: daily_content_gen.py cron failed last night. Quick fix: SSH + re-run scripts/daily_content_gen.py manually."
+
+owner: harto
