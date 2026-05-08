@@ -178,12 +178,60 @@ def download_image(url: str, dest: Path, timeout: int = 30) -> bool:
         return False
 
 
-def build_template_context(product: dict) -> dict[str, Any]:
+def _format_review_count(n: int) -> str:
+    if n >= 1000:
+        return f"{n // 1000}k+"
+    if n >= 100:
+        return f"{(n // 100) * 100}+"
+    return f"{n}+" if n else "many"
+
+
+def _split_headline(title: str, brand: str) -> tuple[str, str]:
+    """Headline: brand on top, product type on bottom (UPPER, short)."""
+    title_clean = re.split(r"[,(]", title)[0].strip()
+    brand_upper = (brand or "").upper().strip()
+    if not brand_upper:
+        words = title_clean.split()
+        brand_upper = words[0].upper() if words else "TOP PICK"
+
+    rest = title_clean
+    if brand and title_clean.upper().startswith(brand.upper()):
+        rest = title_clean[len(brand):].strip()
+
+    # Strip filler adjectives, keep the noun phrase (~2-4 words)
+    fillers = {
+        "the", "a", "an", "with", "and", "for", "of", "in", "to",
+        "insulated", "stainless", "steel", "bpa-free", "premium", "professional",
+        "non-stick", "non", "stick", "double-wall", "wall", "smart", "digital",
+    }
+    words = [w for w in rest.split() if w.lower() not in fillers]
+    bottom_phrase = " ".join(words[:3]).upper() if words else "BEST SELLER"
+    bottom_phrase = re.sub(r"[^A-Z0-9 -]", "", bottom_phrase)[:18].rstrip()
+    if not bottom_phrase:
+        bottom_phrase = "BEST SELLER"
+
+    brand_upper = re.sub(r"[^A-Z0-9 -]", "", brand_upper)[:14].rstrip() or "TOP PICK"
+    return brand_upper, bottom_phrase
+
+
+def _split_price(price_float: float) -> tuple[str, str]:
+    if not price_float:
+        return "", ""
+    dollars = int(price_float)
+    cents = int(round((price_float - dollars) * 100))
+    return str(dollars), f"{cents:02d}"
+
+
+def build_template_context(product: dict, category: str) -> dict[str, Any]:
     title = product.get("title") or ""
-    headline = title[:80]
     rating = coerce_float(product.get("rating"))
     review_count = coerce_int(product.get("review_count"))
-    price = coerce_float(product.get("price"))
+    price_f = coerce_float(product.get("price"))
+    brand = product.get("brand") or ""
+
+    headline_top, headline_bottom = _split_headline(title, brand)
+    price_dollars, price_cents = _split_price(price_f)
+    category_display = {"kitchen": "Kitchen Finds", "home_diy": "Home DIY"}.get(category, "Top Picks")
 
     features = product.get("features") or []
     if not features:
@@ -194,15 +242,20 @@ def build_template_context(product: dict) -> dict[str, Any]:
         selling_points.append("Top-rated buyer favorite")
 
     return {
-        "headline": headline,
-        "subheadline": f"{rating}★ • {review_count:,}+ reviews" if review_count else f"{rating}★",
-        "price": f"${price:.2f}" if price else "",
-        "rating": rating,
-        "review_count": review_count,
-        "brand": product.get("brand") or "",
+        "category": category_display,
+        "headline_top": headline_top,
+        "headline_bottom": headline_bottom,
+        "subtitle_prefix": "Top pick on",
+        "rating": f"{rating:.1f}",
+        "review_count_formatted": _format_review_count(review_count),
+        "badge_line1": "BEST",
+        "badge_line2": "SELLER",
+        "product_title": title[:80],
         "selling_points": selling_points,
-        "badge_text": "Editor's Pick",
-        "cta_text": "Tap for details",
+        "price_label": "Only" if price_f else "Limited",
+        "price_dollars": price_dollars or "—",
+        "price_cents": price_cents or "—",
+        "cta_text": "SHOP NOW",
     }
 
 
@@ -267,7 +320,7 @@ def render_one(asin: str, category: str) -> dict | None:
         return None
 
     out_png = ASSETS / f"pin_{slug}.png"
-    context = build_template_context(product)
+    context = build_template_context(product, category)
     log.info(f"  render_pin -> {out_png}")
     try:
         render_pin(
@@ -285,7 +338,7 @@ def render_one(asin: str, category: str) -> dict | None:
         "slug": slug,
         "asin": asin,
         "image_path": f"assets/pin_{slug}.png",
-        "title": context["headline"],
+        "title": title[:80],
         "description": description,
         "board": category,
         "destination_url": destination_url,
