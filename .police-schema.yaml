@@ -1,10 +1,11 @@
 # Police watchdog schema for Pinterest pipeline.
 # Police reads this file at runtime to derive detection rules + routing.
 # Companion human-readable doc: vault/meta/sop/SOP_pinterest_pipeline.md
-# Schema version: v1
+# Schema version: v2  (adds log_signals + division routing)
 
 watchlist_id: pinterest-pipeline
 surface: openclaw-vps
+default_division: decora  # which subagent handles fixes for this surface
 
 heartbeats:
   - id: pinterest-publish-cron
@@ -13,6 +14,7 @@ heartbeats:
     on_dead:
       chain_id: pinterest-pipeline-dead-heartbeat
       severity: high
+      division: talon  # cron not firing = infra issue, talon SSHs to investigate
       summary_template: "Heartbeat dead. No publish-cron fire in {age_h:.1f}h"
       recovery_action: "See SOP_pinterest_pipeline.md Troubleshooting 'publish heartbeat dead'. SSH check: tail /var/log/pinterest-pipeline/heartbeat.log + crontab -l | grep pinterest"
 
@@ -22,6 +24,7 @@ heartbeats:
     on_dead:
       chain_id: pinterest-content-gen-stale
       severity: high
+      division: talon
       summary_template: "Content-gen stale. No daily run in {age_h:.1f}h"
       recovery_action: "See SOP_pinterest_pipeline.md Troubleshooting 'content-gen stale'. SSH + re-run: cd /root/repos/pinterest-pipeline-routine && source venv/bin/activate && python scripts/daily_content_gen.py"
 
@@ -34,7 +37,26 @@ queue_state:
         pending_count: 0
         posted_count_min: 1
       severity: high
+      division: decora
       summary_template: "Both pending+queue empty; cron healthy; last posted {posted_age_s:.0f}s ago"
       recovery_action: "See SOP_pinterest_pipeline.md Troubleshooting 'queue+pending both empty'. Likely: daily_content_gen.py cron failed last night. Quick fix: SSH + re-run scripts/daily_content_gen.py manually."
+
+# log_signals — regex match against tail of a log file. Catches failure
+# patterns that heartbeat freshness alone misses (e.g. cron fires every
+# 8h with exit=1 — heartbeat looks fresh but pipeline is broken).
+log_signals:
+  - chain_id: pinterest-publish-fail-streak
+    log: /var/log/pinterest-pipeline/heartbeat.log
+    pattern: 'exit=[1-9]'
+    consecutive_matches: 3
+    severity: high
+    division: decora  # selector drift / browser automation = code fix
+    summary_template: "Pinterest publish failing — {streak_n} consecutive non-zero exits"
+    recovery_action: |
+      Likely Pinterest UI changed → Playwright selectors stale.
+      1. Inspect latest debug screenshots: ls -lt /root/repos/pinterest-pipeline-routine/data/debug/ | head -5
+      2. Run DOM probe: cd /root/repos/pinterest-pipeline-routine && source venv/bin/activate && python scripts/probe_pinterest_dom.py
+      3. Update lib/pinterest_browser_poster.py selectors to match current DOM
+      4. Smoke-test: python scripts/run_batch.py --count 1
 
 owner: harto
