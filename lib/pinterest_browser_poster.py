@@ -192,16 +192,21 @@ class PinterestBrowserPoster:
         page.wait_for_timeout(4000)  # let upload + preview render
 
         # --- Title ---
+        # Pinterest 2026 storyboard pin builder. Anchor: #storyboard-selector-title
+        # (verified DOM probe 2026-05-09). Older selectors kept as fallback.
         logger.info("Filling title")
         title_filled = self._fill_first_visible(
             [
+                '#storyboard-selector-title',
+                '[data-test-id="storyboard-title-field-container"] input',
+                'input[placeholder*="Tell everyone" i]',
+                'textarea[placeholder*="Tell everyone" i]',
                 'input[placeholder*="title" i]',
                 'textarea[placeholder*="title" i]',
                 '[data-test-id="pin-draft-title"] input',
                 '[data-test-id="pin-draft-title"] textarea',
                 '[data-test-id="pin-draft-title"] [contenteditable="true"]',
                 'div[contenteditable="true"][aria-label*="title" i]',
-                '[contenteditable="true"][aria-placeholder*="title" i]',
             ],
             title,
         )
@@ -210,18 +215,30 @@ class PinterestBrowserPoster:
             raise PinterestPosterError("Could not find title field")
 
         # --- Description ---
+        # Pinterest 2026: description is a contenteditable DIV with
+        # aria-label="Describe your Pin", inside [data-test-id="comment-editor-container"]
+        # (verified DOM probe 2026-05-09). Use type() not fill() because contenteditable.
         logger.info("Filling description")
-        desc_filled = self._fill_first_visible(
+        desc_filled = self._fill_contenteditable(
             [
-                'textarea[placeholder*="description" i]',
-                'textarea[placeholder*="detailed" i]',
-                '[data-test-id="pin-draft-description"] textarea',
-                '[data-test-id="pin-draft-description"] [contenteditable="true"]',
+                '[data-test-id="comment-editor-container"] [contenteditable="true"]',
+                'div[contenteditable="true"][aria-label="Describe your Pin"]',
+                'div[contenteditable="true"][aria-label*="describe" i]',
                 'div[contenteditable="true"][aria-label*="description" i]',
-                '[contenteditable="true"][aria-placeholder*="description" i]',
             ],
             description,
         )
+        if not desc_filled:
+            # legacy textarea-based selectors as last resort
+            desc_filled = self._fill_first_visible(
+                [
+                    'textarea[placeholder*="detailed description" i]',
+                    'textarea[placeholder*="description" i]',
+                    'textarea[placeholder*="detailed" i]',
+                    '[data-test-id="pin-draft-description"] textarea',
+                ],
+                description,
+            )
         if not desc_filled:
             self._save_debug_artifact("desc_not_found")
             raise PinterestPosterError("Could not find description field")
@@ -426,6 +443,13 @@ class PinterestBrowserPoster:
         loc = self._first_visible(selectors, timeout_ms=6000)
         if not loc:
             return False
+        return self._fill_locator(loc, value)
+
+    def _fill_locator(self, loc, value: str) -> bool:
+        try:
+            loc.scroll_into_view_if_needed(timeout=2000)
+        except Exception:
+            pass
         try:
             loc.click()
             self.page.wait_for_timeout(200)
@@ -437,3 +461,43 @@ class PinterestBrowserPoster:
                 return True
             except Exception:
                 return False
+
+    def _fill_by_label_or_placeholder(
+        self, label: str, placeholders: list[str], value: str, timeout_ms: int = 4000
+    ) -> bool:
+        page = self.page
+        # Strategy 1: accessible label
+        try:
+            loc = page.get_by_label(label, exact=True).first
+            loc.wait_for(state="visible", timeout=timeout_ms)
+            if self._fill_locator(loc, value):
+                return True
+        except Exception:
+            pass
+        # Strategy 2: placeholders
+        for ph in placeholders:
+            try:
+                loc = page.get_by_placeholder(ph, exact=False).first
+                loc.wait_for(state="visible", timeout=timeout_ms // 2)
+                if self._fill_locator(loc, value):
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def _fill_contenteditable(self, selectors: list[str], value: str) -> bool:
+        loc = self._first_visible(selectors, timeout_ms=6000)
+        if not loc:
+            return False
+        try:
+            loc.scroll_into_view_if_needed(timeout=2000)
+        except Exception:
+            pass
+        try:
+            loc.click()
+            self.page.wait_for_timeout(150)
+            # contenteditable doesn't support fill() — use keyboard
+            self.page.keyboard.type(value, delay=8)
+            return True
+        except Exception:
+            return False
