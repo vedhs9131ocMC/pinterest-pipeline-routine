@@ -146,6 +146,59 @@ def log_dead_pin(asin: str, url: str, reasons: list[str], log_path: Optional[str
         f.write(f"{ts}\t{asin}\t{url}\t{'; '.join(reasons)}\n")
 
 
+def revalidate_posted(days: int = 30, posted_dir: str = "data/posted", log_path: str = "data/dead-asins.log") -> bool:
+    """Revalidate ASINs of pins posted within the last `days` days.
+
+    For each posted/*.json file with mtime within window, run validate_asin_live(asin).
+    Dead ASINs get appended to dead-asins.log with the pin_url for archival lookup.
+
+    Returns:
+        True  → all sampled ASINs still live (or no posted files in window)
+        False → at least one dead ASIN found and logged
+
+    Used by Pan Shepherd's weekly `asin_revalidation` health_check.
+    Shepherd treats False as failure → escalates to MC with "N dead pins need archiving"
+    (Pinterest API trial pending blocks programmatic archive; manual archive via UI).
+    """
+    import json
+    from pathlib import Path
+    posted = Path(posted_dir)
+    if not posted.exists():
+        log.info("revalidate_posted: %s does not exist, nothing to check", posted)
+        return True
+
+    cutoff = time.time() - days * 86400
+    dead_count = 0
+    checked = 0
+
+    for jf in sorted(posted.glob("*.json")):
+        if jf.stat().st_mtime < cutoff:
+            continue
+        try:
+            data = json.loads(jf.read_text(encoding="utf-8"))
+        except Exception as e:
+            log.warning("revalidate_posted: skip %s (parse error: %s)", jf.name, e)
+            continue
+
+        asin = data.get("asin")
+        pin_url = data.get("pin_url", "")
+        dest_url = data.get("destination_url", "")
+        if not asin:
+            continue
+        checked += 1
+
+        result = validate_asin_live(asin)
+        if not result.ok:
+            dead_count += 1
+            log.warning("revalidate_posted: DEAD %s (pin=%s reason=%s)", asin, pin_url, result.reason)
+            log_dead_pin(asin, dest_url or pin_url, [f"revalidate_posted: {result.reason}", f"pin_url: {pin_url}"], log_path=log_path)
+        else:
+            log.info("revalidate_posted: live  %s", asin)
+
+    log.info("revalidate_posted: checked %d posted pins (window=%dd), dead=%d", checked, days, dead_count)
+    return dead_count == 0
+
+
 if __name__ == "__main__":
     import sys
 
