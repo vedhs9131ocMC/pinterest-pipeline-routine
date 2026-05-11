@@ -189,45 +189,48 @@ class PinterestBrowserPoster:
             self._save_debug_artifact("upload_failed")
             raise PinterestPosterError(f"image upload failed: {e}") from e
 
-        page.wait_for_timeout(4000)  # let upload + preview render
+        page.wait_for_timeout(6000)  # let upload + preview render
 
         # --- Title ---
-        # Pinterest 2026 storyboard pin builder. Anchor: #storyboard-selector-title
-        # (verified DOM probe 2026-05-09). Older selectors kept as fallback.
+        # Pinterest 2026-05 storyboard pin builder. Anchor: #storyboard-selector-title.
+        # Use keystroke-based fill (.type) NOT .fill() — title is a React-controlled
+        # input and .fill() silently fails to trigger onChange, leaving the field empty
+        # while Playwright reports success. (Verified 2026-05-11 smoke test failure.)
         logger.info("Filling title")
-        title_filled = self._fill_first_visible(
-            [
-                '#storyboard-selector-title',
-                '[data-test-id="storyboard-title-field-container"] input',
-                'input[placeholder*="Tell everyone" i]',
-                'textarea[placeholder*="Tell everyone" i]',
-                'input[placeholder*="title" i]',
-                'textarea[placeholder*="title" i]',
-                '[data-test-id="pin-draft-title"] input',
-                '[data-test-id="pin-draft-title"] textarea',
-                '[data-test-id="pin-draft-title"] [contenteditable="true"]',
-                'div[contenteditable="true"][aria-label*="title" i]',
-            ],
-            title,
-        )
+        title_filled = self._fill_title_robust(title)
         if not title_filled:
             self._save_debug_artifact("title_not_found")
             raise PinterestPosterError("Could not find title field")
 
+        # Settle: let Pinterest's auto-save + re-render complete before touching
+        # description. Without this gap the description editor may be unmounted.
+        page.wait_for_timeout(2500)
+
         # --- Description ---
-        # Pinterest 2026: description is a contenteditable DIV with
-        # aria-label="Describe your Pin", inside [data-test-id="comment-editor-container"]
-        # (verified DOM probe 2026-05-09). Use type() not fill() because contenteditable.
-        logger.info("Filling description")
-        desc_filled = self._fill_contenteditable(
-            [
-                '[data-test-id="comment-editor-container"] [contenteditable="true"]',
-                'div[contenteditable="true"][aria-label="Describe your Pin"]',
-                'div[contenteditable="true"][aria-label*="describe" i]',
-                'div[contenteditable="true"][aria-label*="description" i]',
-            ],
-            description,
-        )
+        # Pinterest 2026-05 storyboard pin builder. DOM probe v3 (2026-05-11):
+        #   - DIV[aria-label="Describe your Pin"][contenteditable="true"][role="combobox"]
+        #   - Class includes "public-DraftEditor-content"
+        #   - Position y=863, height=19px (thin — Playwright state="visible" can be flaky)
+        # role="combobox" causes Pinterest to redirect focus on .focus() calls.
+        # Robust path: wait_for_selector(state="attached") + Locator.click(force=True)
+        # + keyboard.type + read-back verify. JS focus + legacy fallbacks retained.
+        logger.info("Filling description (robust primary)")
+        desc_filled = self._fill_description_robust(description)
+        if not desc_filled:
+            logger.info("Robust path failed; trying JS focus + keyboard.type")
+            desc_filled = self._fill_description_via_js(description)
+        if not desc_filled:
+            logger.info("JS path failed; trying contenteditable fallback")
+            desc_filled = self._fill_contenteditable(
+                [
+                    '[data-test-id="comment-editor-container"] [contenteditable="true"]',
+                    'div[contenteditable="true"][aria-label="Describe your Pin"]',
+                    'div[contenteditable="true"][aria-label*="describe" i]',
+                    'div[contenteditable="true"][aria-label*="description" i]',
+                    '.public-DraftEditor-content',
+                ],
+                description,
+            )
         if not desc_filled:
             # legacy textarea-based selectors as last resort
             desc_filled = self._fill_first_visible(
@@ -485,8 +488,155 @@ class PinterestBrowserPoster:
                 continue
         return False
 
+    def _fill_title_robust(self, value: str) -> bool:
+        """Fill the title input using keystroke events (Pinterest React-controlled).
+
+        .fill() on this React-controlled input silently updates DOM .value but
+        does not trigger onChange — Pinterest's React state stays empty and the
+        input visually clears on next re-render. Use .type() (keystroke events)
+        which React listens to.
+        """
+        page = self.page
+        selector = '#storyboard-selector-title'
+        try:
+            page.wait_for_selector(selector, state="attached", timeout=15000)
+        except PlaywrightTimeoutError:
+            logger.warning("Title: selector not attached within 15s")
+            return False
+        loc = page.locator(selector).first
+        try:
+            loc.scroll_into_view_if_needed(timeout=3000)
+        except Exception:
+            pass
+        # Click with force=True to bypass actionability (which can stall 30s)
+        try:
+            loc.click(force=True, timeout=5000)
+        except Exception as e:
+            logger.warning(f"Title: force click failed: {e}; trying coordinate click")
+            try:
+                box = loc.bounding_box()
+                if not box:
+                    return False
+                page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            except Exception:
+                return False
+        page.wait_for_timeout(200)
+        page.keyboard.type(value, delay=10)
+        page.wait_for_timeout(400)
+        # Verify text landed
+        try:
+            v = page.evaluate(
+                "(sel) => { const el = document.querySelector(sel); return el ? el.value : null; }",
+                selector,
+            )
+        except Exception:
+            v = None
+        if not v or len(v.strip()) < 5:
+            logger.warning(f"Title: text did not land (got: {v!r})")
+            return False
+        return True
+
+    def _fill_description_robust(self, value: str) -> bool:
+        """Primary description-fill strategy (Pinterest 2026-05).
+
+        Tactics learned from probe v3:
+        - Element exists in DOM at all times after upload (no lazy mount).
+        - Element has role="combobox" which causes focus redirect on .focus().
+        - Bounding rect is only 19px tall — Playwright's state="visible" can flake.
+
+        Approach:
+          1. wait_for_selector(state="attached") — don't rely on visibility heuristic
+          2. scroll_into_view_if_needed — push it into the viewport
+          3. Locator.click(force=True) — bypass actionability checks; combobox can be flaky
+          4. keyboard.type with moderate delay (anti-typing-detection)
+          5. Read-back verify via innerText
+        """
+        page = self.page
+        selector = 'div[contenteditable="true"][aria-label="Describe your Pin"]'
+        try:
+            page.wait_for_selector(selector, state="attached", timeout=30000)
+        except PlaywrightTimeoutError:
+            logger.warning("Robust: editor selector not attached within 30s")
+            return False
+        loc = page.locator(selector).first
+        try:
+            loc.scroll_into_view_if_needed(timeout=3000)
+        except Exception as e:
+            logger.warning(f"Robust: scroll_into_view warning: {e}")
+        # Force click — Pinterest combobox can fail Playwright actionability
+        try:
+            loc.click(force=True, timeout=5000)
+        except Exception as e:
+            logger.warning(f"Robust: force click failed: {e}; trying coordinate click")
+            try:
+                box = loc.bounding_box()
+                if not box:
+                    logger.warning("Robust: bounding_box returned None")
+                    return False
+                page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            except Exception as e2:
+                logger.warning(f"Robust: coordinate click also failed: {e2}")
+                return False
+        page.wait_for_timeout(400)
+        page.keyboard.type(value, delay=12)
+        page.wait_for_timeout(500)
+        # Read-back verify
+        try:
+            text_landed = page.evaluate(
+                "(sel) => { const el = document.querySelector(sel); return !!el && (el.innerText || '').trim().length > 10; }",
+                selector,
+            )
+        except Exception as e:
+            logger.warning(f"Robust: verify eval failed: {e}")
+            text_landed = False
+        if not text_landed:
+            logger.warning("Robust: text did not land in description editor")
+            return False
+        logger.info("Robust description fill succeeded")
+        return True
+
+    def _fill_description_via_js(self, value: str) -> bool:
+        """Fill Pinterest's Draft.js description editor by JS-focusing then typing.
+        Bypasses Playwright's "element not enabled" gate on the comment-editor-container."""
+        page = self.page
+        try:
+            # Scroll into view + focus via DOM API (no Playwright gate)
+            focused = page.evaluate("""
+            () => {
+              const el = document.querySelector('[aria-label="Describe your Pin"][contenteditable="true"]')
+                     || document.querySelector('[data-test-id="comment-editor-container"] [contenteditable="true"]')
+                     || document.querySelector('.public-DraftEditor-content');
+              if (!el) return false;
+              el.scrollIntoView({block: 'center'});
+              el.focus();
+              return true;
+            }
+            """)
+            if not focused:
+                logger.warning("JS description focus: no editor element found")
+                return False
+            page.wait_for_timeout(200)
+            # Note: activeElement check removed — Pinterest's role="combobox" wrapper
+            # can redirect focus to a parent. Verify success by read-back instead.
+            page.keyboard.type(value, delay=10)
+            page.wait_for_timeout(400)
+            # Verify text landed
+            has_text = page.evaluate("""
+            () => {
+              const el = document.querySelector('[aria-label="Describe your Pin"][contenteditable="true"]');
+              return !!el && (el.innerText || '').trim().length > 0;
+            }
+            """)
+            if not has_text:
+                logger.warning("JS description fill: text did not appear in editor")
+                return False
+            return True
+        except Exception as e:
+            logger.warning(f"JS description fill failed: {e}")
+            return False
+
     def _fill_contenteditable(self, selectors: list[str], value: str) -> bool:
-        loc = self._first_visible(selectors, timeout_ms=6000)
+        loc = self._first_visible(selectors, timeout_ms=10000)
         if not loc:
             return False
         try:
