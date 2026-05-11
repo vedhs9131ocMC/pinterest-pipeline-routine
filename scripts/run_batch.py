@@ -41,11 +41,28 @@ from lib.affiliate_url_validator import (  # noqa: E402
     validate_affiliate_url,
     validate_pin,
 )
-from lib.config import BOARDS, DEAD_ASIN_LOG, VALIDATION, amazon_url  # noqa: E402
-from lib.pinterest_browser_poster import (  # noqa: E402
-    PinterestBrowserPoster,
-    PinterestPosterError,
-)
+from lib.config import BOARD_IDS, BOARDS, DEAD_ASIN_LOG, VALIDATION, amazon_url  # noqa: E402
+
+# Posting backend selection — swap when Pinterest grants Standard API access.
+# Trial-tier apps cannot create production pins via API (HTTP 403 code:29),
+# so we post via Playwright until upgrade is approved. API poster + OAuth
+# infrastructure is already built and lives in lib/pinterest_api_poster.py.
+USE_API_POSTER = False
+
+if USE_API_POSTER:
+    from lib.pinterest_api_poster import (  # noqa: E402
+        PinterestAPIPoster as _Poster,
+        PinterestPosterError,
+    )
+else:
+    # VideoPoster uses real Chrome (channel="chrome") for H.264 codec — required for
+    # MP4 motion pins. Same upload control accepts PNG too, so it's a unified poster.
+    from lib.pinterest_browser_poster import PinterestPosterError  # noqa: E402
+    from lib.pinterest_video_poster import (  # noqa: E402
+        PinterestVideoPoster as _Poster,
+    )
+
+PINTEREST_CLIENT_ID = "1563550"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -56,6 +73,8 @@ log = logging.getLogger("run_batch")
 QUEUE_DIR = ROOT / "data" / "queue"
 POSTED_DIR = ROOT / "data" / "posted"
 FAILED_DIR = ROOT / "data" / "failed"
+TOKEN_PATH = ROOT / "data" / "pinterest_oauth.json"
+CLIENT_SECRET_PATH = ROOT / ".client_secret"
 SESSION_PATH = ROOT / "data" / "pinterest_session.json"
 RESULTS_LOG = ROOT / "data" / "batch-results.log"
 
@@ -77,7 +96,8 @@ def load_queue_items(limit: int | None = None) -> list[dict[str, Any]]:
 
 
 def resolve_image_path(item: dict[str, Any]) -> Path:
-    raw = item.get("image_path", "")
+    """Return the asset path to upload — prefer motion MP4 (video_path) over static PNG (image_path)."""
+    raw = item.get("video_path") or item.get("image_path", "")
     p = Path(raw)
     if not p.is_absolute():
         p = ROOT / p
@@ -96,6 +116,15 @@ def normalize_destination_url(item: dict[str, Any]) -> str:
 
 def board_name_from_key(key: str) -> str:
     return BOARDS.get(key, key)
+
+
+def board_id_from_key(key: str) -> str:
+    bid = BOARD_IDS.get(key)
+    if not bid:
+        raise ValueError(
+            f"No BOARD_IDS entry for key {key!r}. Add it in lib/config.py."
+        )
+    return bid
 
 
 def move_item(item: dict[str, Any], target_dir: Path, extra: dict | None = None) -> None:
@@ -131,7 +160,7 @@ def validate_post_publish(pin_url: str, expected_destination: str) -> tuple[bool
 
 def process_item(
     item: dict[str, Any],
-    poster: PinterestBrowserPoster,
+    poster: Any,
     dry_run: bool = False,
 ) -> tuple[bool, str]:
     slug = item.get("slug", "?")
@@ -142,8 +171,9 @@ def process_item(
     description = item.get("description", "")
     board_key = item.get("board", "kitchen")
     board_name = board_name_from_key(board_key)
+    board_id = board_id_from_key(board_key)
 
-    log.info(f"[{slug}] ASIN={asin} board={board_name}")
+    log.info(f"[{slug}] ASIN={asin} board={board_name} ({board_id})")
 
     if not image_path.exists():
         return False, f"image_missing: {image_path}"
@@ -163,13 +193,22 @@ def process_item(
 
     log.info(f"[{slug}] Publishing to Pinterest")
     try:
-        pin_url = poster.create_pin(
-            image_path=image_path,
-            title=title,
-            description=description,
-            destination_url=destination_url,
-            board_name=board_name,
-        )
+        if USE_API_POSTER:
+            pin_url = poster.create_pin(
+                image_path=image_path,
+                title=title,
+                description=description,
+                destination_url=destination_url,
+                board_id=board_id,
+            )
+        else:
+            pin_url = poster.create_pin(
+                image_path=image_path,
+                title=title,
+                description=description,
+                destination_url=destination_url,
+                board_name=board_name,
+            )
     except PinterestPosterError as e:
         return False, f"publish_error: {e}"
 
@@ -215,19 +254,37 @@ def main() -> int:
         log.info(f"Dry-run summary: {ok_count} ok, {fail_count} fail")
         return 0 if fail_count == 0 else 1
 
-    if not SESSION_PATH.exists():
-        log.error(f"Pinterest session missing: {SESSION_PATH}")
-        return 1
+    if USE_API_POSTER:
+        if not TOKEN_PATH.exists():
+            log.error(f"Pinterest OAuth token missing: {TOKEN_PATH}")
+            return 1
+        if not CLIENT_SECRET_PATH.exists():
+            log.error(f"Pinterest client_secret missing: {CLIENT_SECRET_PATH}")
+            return 1
+    else:
+        if not SESSION_PATH.exists():
+            log.error(f"Pinterest session missing: {SESSION_PATH}")
+            return 1
 
     ok_count = 0
     fail_count = 0
     successful_urls: list[str] = []
 
-    with PinterestBrowserPoster(
-        state_path=SESSION_PATH,
-        headless=not args.headed,
-        slow_mo_ms=200 if args.headed else 0,
-    ) as poster:
+    poster_kwargs: dict = {}
+    if USE_API_POSTER:
+        poster_kwargs = dict(
+            token_path=TOKEN_PATH,
+            client_id=PINTEREST_CLIENT_ID,
+            client_secret_path=CLIENT_SECRET_PATH,
+        )
+    else:
+        poster_kwargs = dict(
+            state_path=SESSION_PATH,
+            headless=not args.headed,
+            slow_mo_ms=200 if args.headed else 0,
+        )
+
+    with _Poster(**poster_kwargs) as poster:
         for i, item in enumerate(items):
             log.info("=" * 60)
             log.info(f"Item {i+1}/{len(items)}: {item.get('slug')}")

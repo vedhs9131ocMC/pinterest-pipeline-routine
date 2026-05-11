@@ -13,6 +13,11 @@ BOARDS = {
     "home_diy": "Home DIY Essentials",
 }
 
+BOARD_IDS = {
+    "kitchen": "1123226032004994427",
+    "home_diy": "1123226032004999675",
+}
+
 SCHEDULE_SLOTS_WIB = [
     ("morning", "09:00", "10:30"),
     ("noon", "12:30", "14:00"),

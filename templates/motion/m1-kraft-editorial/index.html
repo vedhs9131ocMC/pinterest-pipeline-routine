@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Serif+Display:ital@0;1&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1000px; height: 1500px;
+        overflow: hidden;
+        font-family: 'Inter', sans-serif;
+        background: #e8d8b8;
+        color: #2a1f15;
+      }
+      .pin {
+        position: relative;
+        width: 1000px; height: 1500px;
+        background: radial-gradient(ellipse at 30% 18%, #f4ead0 0%, #e8d8b8 40%, #d4c098 100%);
+        overflow: hidden;
+      }
+      .grain {
+        position: absolute; inset: 0;
+        opacity: 0.28; mix-blend-mode: multiply; pointer-events: none;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' seed='9'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.32  0 0 0 0 0.18  0 0 0 0.7 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>");
+        background-size: 320px 320px;
+      }
+
+      /* Top thin masthead */
+      .masthead {
+        position: absolute;
+        top: 50px; left: 60px; right: 60px;
+        z-index: 12;
+        display: flex; justify-content: space-between; align-items: center;
+        padding-bottom: 12px; border-bottom: 2px solid #6b4423;
+      }
+      .masthead .nameplate { font-family: 'DM Serif Display', serif; font-style: italic; font-size: 30px; color: #2a1f15; }
+      .masthead .nameplate .dot { color: #c44a1a; }
+      .masthead .vol { font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #6b4423; }
+
+      /* HEADLINE — punchy, 2 words */
+      .headline {
+        position: absolute;
+        top: 100px; left: 60px; right: 60px;
+        z-index: 11;
+        font-family: 'DM Serif Display', serif;
+        font-size: 130px;
+        line-height: 0.92;
+        letter-spacing: -2px;
+        color: #2a1f15;
+      }
+      .headline em { font-style: italic; color: #c44a1a; }
+      .headline .sub {
+        display: block;
+        font-family: 'Caveat', cursive;
+        font-style: normal;
+        font-size: 38px;
+        font-weight: 600;
+        color: #6b4423;
+        margin-top: 6px;
+      }
+
+      /* BIG product card with white backdrop — photo bg blends seamlessly */
+      .product-card {
+        position: absolute;
+        top: 420px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 820px;
+        height: 680px;
+        background: #ffffff;
+        border-radius: 32px;
+        box-shadow:
+          0 36px 60px rgba(60,40,15,0.20),
+          0 12px 18px rgba(60,40,15,0.10);
+        z-index: 5;
+        overflow: hidden;
+      }
+      .product-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: contrast(1.04) saturate(1.05);
+      }
+
+      /* BIG glass rating chip overlapping card top-left */
+      .rating-chip {
+        position: absolute;
+        top: 380px; left: 40px;
+        z-index: 14;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 22px 30px 22px 26px;
+        background: #2a1f15;
+        color: #fbe9d4;
+        border-radius: 100px;
+        box-shadow: 0 20px 36px rgba(60,40,15,0.32);
+        transform: rotate(-4deg);
+      }
+      .rating-chip .star {
+        width: 44px; height: 44px;
+        background: #FFB300;
+        clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+      }
+      .rating-chip .num { font-family: 'DM Serif Display', serif; font-size: 50px; line-height: 1; }
+      .rating-chip .reviews { font-size: 16px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; line-height: 1.2; margin-top: 3px; color: #c4b08a; }
+
+      /* BIG wax seal price stamp */
+      .wax-seal {
+        position: absolute;
+        top: 380px; right: 30px;
+        z-index: 14;
+        width: 240px; height: 240px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 32% 28%, #d05a25 0%, #8b2a0a 60%, #5a1a05 100%);
+        box-shadow:
+          inset 0 0 0 7px rgba(0,0,0,0.18),
+          inset 0 0 0 10px rgba(255,180,140,0.14),
+          inset -14px -22px 40px rgba(0,0,0,0.35),
+          0 22px 40px rgba(60,40,15,0.46);
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        text-align: center; color: #fbe9d4;
+        transform: rotate(-10deg);
+      }
+      .wax-seal .label { font-family: 'Caveat', cursive; font-size: 24px; opacity: 0.9; line-height: 1; }
+      .wax-seal .strike { font-size: 20px; opacity: 0.55; text-decoration: line-through; margin: 2px 0; }
+      .wax-seal .price { font-family: 'DM Serif Display', serif; font-size: 84px; line-height: 0.9; }
+      .wax-seal .cents { font-size: 36px; vertical-align: top; }
+      .wax-seal .ribbon { margin-top: 6px; font-size: 12px; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; opacity: 0.9; }
+
+      /* BIG features strip */
+      .features {
+        position: absolute;
+        bottom: 200px; left: 60px; right: 60px;
+        z-index: 12;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .features .pill {
+        font-size: 22px;
+        font-weight: 800;
+        padding: 14px 24px;
+        border: 2.5px solid #2a1f15;
+        color: #2a1f15;
+        border-radius: 100px;
+        background: transparent;
+        letter-spacing: 0.5px;
+      }
+      .features .pill.dark { background: #2a1f15; color: #fbe9d4; }
+      .features .pill.orange { background: #c44a1a; color: #fff; border-color: #c44a1a; }
+
+      /* BIG CTA */
+      .cta {
+        position: absolute;
+        bottom: 60px; left: 60px; right: 60px;
+        z-index: 14;
+        background: #2a1f15;
+        color: #fbe9d4;
+        border-radius: 100px;
+        padding: 28px 36px 28px 44px;
+        display: flex; justify-content: space-between; align-items: center;
+        box-shadow: 0 20px 36px rgba(60,40,15,0.32);
+      }
+      .cta .text {
+        font-family: 'DM Serif Display', serif;
+        font-size: 42px;
+        font-style: italic;
+        line-height: 1;
+      }
+      .cta .text .small {
+        display: block;
+        font-family: 'Caveat', cursive;
+        font-style: normal;
+        font-size: 22px;
+        opacity: 0.75;
+        margin-top: 4px;
+      }
+      .cta .arr {
+        width: 72px; height: 72px;
+        background: #c44a1a;
+        color: #fff;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-family: 'Inter', sans-serif;
+        font-size: 36px;
+        font-weight: 900;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1000" data-height="1500">
+      <div class="pin">
+        <div id="grain" class="grain"></div>
+
+        <div id="masthead" class="masthead">
+          <div class="nameplate">Kitchen Finds<span class="dot">.</span></div>
+          <div class="vol">Vol. XIV — May 2026</div>
+        </div>
+
+        <div class="headline" id="headline">
+          The <em>scale</em>
+          <span class="sub">we kept coming back to.</span>
+        </div>
+
+        <div id="product-card" class="product-card">
+          <img src="{{ image_path }}" alt="Etekcity 5kg Digital Kitchen Scale">
+        </div>
+
+        <div id="chip" class="rating-chip">
+          <div class="star"></div>
+          <div>
+            <div class="num">{{ rating }}</div>
+            <div class="reviews">{{ review_count_long }} reviews</div>
+          </div>
+        </div>
+
+        <div id="seal" class="wax-seal">
+          <div class="label">today only</div>
+          <div class="strike">${{ strike_price }}</div>
+          <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
+          <div class="ribbon">on amazon</div>
+        </div>
+
+        <div id="features" class="features">
+          <div class="pill orange f-pill">★ STAFF PICK</div>
+{% for f in features[:3] -%}
+          <div class="pill{% if loop.first %} dark{% endif %} f-pill">{{ f }}</div>
+{% endfor -%}
+        </div>
+
+        <div id="cta-btn" class="cta">
+          <div class="text">
+            Take it home
+            <span class="small">on amazon · today only</span>
+          </div>
+          <div class="arr">→</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      tl.from("#grain", { opacity: 0, duration: 0.4 }, 0);
+      tl.from("#masthead", { opacity: 0, y: -20, duration: 0.5 }, 0.2);
+      tl.from("#headline", { opacity: 0, y: 30, duration: 0.7, ease: "power3.out" }, 0.6);
+      tl.from(".headline .sub", { opacity: 0, y: 15, duration: 0.5 }, 1.1);
+
+      // Product card slides up + slight scale
+      tl.from("#product-card", { opacity: 0, y: 80, scale: 0.85, duration: 1.0, ease: "power3.out" }, 1.4);
+
+      // Rating chip slides in from left, overshoots rotation
+      tl.from("#chip", { opacity: 0, x: -100, rotation: -20, duration: 0.6, ease: "back.out(1.6)" }, 2.3);
+
+      // Wax seal stamp-down (big bounce)
+      tl.from("#seal", { opacity: 0, scale: 2.6, rotation: 35, duration: 0.5, ease: "power4.in" }, 2.7);
+      tl.to("#seal", { scale: 1.12, duration: 0.12 }, 3.2);
+      tl.to("#seal", { scale: 1, duration: 0.18, ease: "elastic.out(1, 0.4)" }, 3.32);
+
+      // Feature pills stagger
+      tl.from(".f-pill", { opacity: 0, y: 25, scale: 0.85, duration: 0.4, stagger: 0.10, ease: "back.out(1.3)" }, 3.6);
+
+      // CTA slides up + pulse
+      tl.from("#cta-btn", { opacity: 0, y: 40, duration: 0.6, ease: "power3.out" }, 4.2);
+      tl.to("#cta-btn", { scale: 1.04, duration: 0.4, yoyo: true, repeat: 2, ease: "sine.inOut" }, 4.8);
+
+      // Wax seal breathing
+      tl.to("#seal", { rotation: -8, duration: 0.4, yoyo: true, repeat: 1, ease: "sine.inOut" }, 5.2);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

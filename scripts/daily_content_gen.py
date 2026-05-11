@@ -41,6 +41,7 @@ from lib.config import (  # noqa: E402
     amazon_url,
 )
 from lib.keyword_rotation import todays_category  # noqa: E402
+from lib.motion_render import MotionRenderError, render_motion_pin  # noqa: E402
 from lib.render import render_pin  # noqa: E402
 
 logging.basicConfig(
@@ -344,6 +345,22 @@ def render_one(asin: str, category: str) -> dict | None:
         "destination_url": destination_url,
         "generated_at": time.time(),
     }
+
+    # Motion render (HyperFrames MP4). Falls back to static-image pin on failure.
+    out_mp4 = ASSETS / f"motion_{slug}.mp4"
+    try:
+        render_info = render_motion_pin(
+            product=product,
+            slug=slug,
+            source_image=src_path,
+            output_mp4=out_mp4,
+        )
+        pending_record["video_path"] = f"assets/motion_{slug}.mp4"
+        pending_record["motion_template"] = render_info["template"]
+        log.info(f"  motion_render OK: template={render_info['template']}")
+    except (MotionRenderError, Exception) as e:
+        log.warning(f"  motion_render failed, falling back to static image: {e}")
+
     out_json = PENDING / f"{slug}.json"
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(pending_record, indent=2, ensure_ascii=False))

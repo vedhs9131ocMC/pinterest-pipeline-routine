@@ -42,3 +42,26 @@ Thumbs.db
 # Test artifacts
 test_output/
 *.test.png
+
+# Generated assets (rendered pin images, motion MP4s, scraped product photos)
+assets/*.png
+assets/*.jpg
+assets/*.jpeg
+assets/*.mp4
+assets/*.html
+
+# Data state (runtime — single source of truth on VPS)
+data/pending/
+data/queue/
+data/posted/
+data/failed/
+data/rejected/
+data/smoke/
+data/.oauth_state
+data/dead-asins.log
+data/pinterest_oauth.json
+data/pinterest_prod_token.txt
+
+# Secrets
+.client_secret
+test_motion/

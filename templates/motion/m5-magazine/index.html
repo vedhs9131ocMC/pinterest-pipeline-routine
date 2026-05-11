@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1000px; height: 1500px;
+        overflow: hidden;
+        font-family: 'Inter', sans-serif;
+        background: #f4ede2;
+        color: #1a1612;
+      }
+      .pin {
+        position: relative;
+        width: 1000px; height: 1500px;
+        background:
+          radial-gradient(ellipse at 50% 0%, #faf5ec 0%, #f4ede2 50%, #ede3d3 100%);
+        overflow: hidden;
+      }
+
+      /* paper grain */
+      .grain {
+        position: absolute; inset: 0;
+        opacity: 0.18;
+        mix-blend-mode: multiply;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' seed='5'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
+        background-size: 350px 350px;
+      }
+
+      /* Masthead */
+      .masthead {
+        position: absolute;
+        top: 50px; left: 70px; right: 70px;
+        z-index: 10;
+      }
+      .masthead .top-rule { height: 3px; background: #1a1612; margin-bottom: 14px; }
+      .masthead .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #5a4a3a;
+      }
+      .masthead .nameplate {
+        font-family: 'Playfair Display', serif;
+        font-weight: 800;
+        font-size: 44px;
+        letter-spacing: 1px;
+        color: #1a1612;
+        line-height: 1;
+        font-style: italic;
+      }
+      .masthead .issue { font-style: normal; }
+      .masthead .bottom-rule { height: 1px; background: #1a1612; margin-top: 14px; }
+
+      /* Tag line */
+      .tagline {
+        position: absolute;
+        top: 200px; left: 70px;
+        z-index: 10;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        color: #b8410e;
+      }
+      .tagline::before {
+        content: "■";
+        margin-right: 8px;
+        font-size: 8px;
+        vertical-align: middle;
+        color: #b8410e;
+      }
+
+      /* Headline */
+      .headline {
+        position: absolute;
+        top: 240px; left: 70px; right: 70px;
+        z-index: 10;
+        font-family: 'Playfair Display', serif;
+        font-weight: 600;
+        font-size: 148px;
+        line-height: 0.9;
+        letter-spacing: -3px;
+        color: #1a1612;
+      }
+      .headline em {
+        font-family: 'Instrument Serif', serif;
+        font-weight: 400;
+        font-style: italic;
+        color: #b8410e;
+        font-size: 156px;
+      }
+
+      /* Drop cap byline */
+      .byline {
+        position: absolute;
+        top: 580px; left: 70px;
+        z-index: 10;
+        font-family: 'Instrument Serif', serif;
+        font-style: italic;
+        font-size: 22px;
+        color: #5a4a3a;
+        max-width: 380px;
+        line-height: 1.3;
+      }
+
+      /* Product photo, full editorial treatment */
+      .product-stage {
+        position: absolute;
+        top: 640px; right: 60px;
+        width: 580px; height: 500px;
+        z-index: 6;
+        background: #ffffff;
+        border-radius: 24px;
+        box-shadow: 0 30px 50px rgba(60,40,15,0.18), 0 8px 14px rgba(60,40,15,0.10);
+        padding: 20px;
+        overflow: hidden;
+      }
+      .product-stage img {
+        width: 100%; height: 100%;
+        object-fit: contain;
+        filter:
+          drop-shadow(0 30px 30px rgba(0,0,0,0.18))
+          drop-shadow(0 8px 12px rgba(0,0,0,0.10))
+          contrast(1.05) saturate(1.05);
+      }
+
+      /* Editorial footer */
+      .footer {
+        position: absolute;
+        bottom: 60px; left: 70px; right: 70px;
+        z-index: 10;
+        border-top: 2px solid #1a1612;
+        padding-top: 22px;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 24px;
+      }
+      .footer-col .label {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 2.5px;
+        text-transform: uppercase;
+        color: #888070;
+        margin-bottom: 8px;
+      }
+      .footer-col .value {
+        font-family: 'Playfair Display', serif;
+        font-size: 46px;
+        font-weight: 600;
+        color: #1a1612;
+        line-height: 1.05;
+        letter-spacing: -0.5px;
+      }
+      .footer-col .value sub {
+        font-size: 18px;
+        font-weight: 500;
+        color: #5a4a3a;
+        letter-spacing: 0;
+      }
+      .footer-col.cta {
+        text-align: right;
+      }
+      .footer-col.cta .value {
+        color: #b8410e;
+      }
+      .footer-col.cta .value::after {
+        content: " →";
+        font-family: 'Inter', sans-serif;
+        font-weight: 700;
+      }
+
+      /* Pull-quote callout box */
+      .callout {
+        position: absolute;
+        top: 1100px; left: 70px;
+        width: 380px;
+        z-index: 11;
+        padding: 26px 30px;
+        background: rgba(245, 232, 210, 0.85);
+        backdrop-filter: blur(6px);
+        border-left: 4px solid #b8410e;
+      }
+      .callout .text {
+        font-family: 'Instrument Serif', serif;
+        font-style: italic;
+        font-size: 28px;
+        line-height: 1.25;
+        color: #1a1612;
+      }
+      .callout .attr {
+        margin-top: 12px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #888070;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1000" data-height="1500">
+      <div class="pin">
+        <div class="grain"></div>
+
+        <div class="masthead">
+          <div class="top-rule"></div>
+          <div class="row">
+            <div>Vol. XIV — May 2026</div>
+            <div>The Editor's Pick</div>
+            <div>$0.00 / Online</div>
+          </div>
+          <div style="height:6px;"></div>
+          <div class="nameplate">Kitchen Finds<span style="font-style:normal;color:#b8410e;">.</span></div>
+          <div class="bottom-rule"></div>
+        </div>
+
+        <div class="tagline">The Five Kilogram Question</div>
+
+        <div class="headline">
+          A small<br>
+          stainless<br>
+          <em>obsession.</em>
+        </div>
+
+        <div class="byline">
+          By the Kitchen Finds desk —<br>
+          tested by {{ review_count_long }}<br>
+          home readers.
+        </div>
+
+        <div class="product-stage">
+          <img src="{{ image_path }}" alt="Etekcity Digital Kitchen Scale">
+        </div>
+
+        <div class="callout">
+          <div class="text">"It just sits there, doing the one job, perfectly, every morning."</div>
+          <div class="attr">— A Reader, Verified</div>
+        </div>
+
+        <div class="footer">
+          <div class="footer-col">
+            <div class="label">The Object</div>
+            <div class="value">{{ product_short_name }}<br><sub>{{ product_subline }}</sub></div>
+          </div>
+          <div class="footer-col">
+            <div class="label">The Verdict</div>
+            <div class="value">★ {{ rating }}<br><sub>{{ review_count_short }} reviews</sub></div>
+          </div>
+          <div class="footer-col cta">
+            <div class="label">The Price</div>
+            <div class="value">${{ price_dollars }}.{{ price_cents }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.from(".grain", { opacity: 0, duration: 0.5 }, 0);
+      tl.from(".masthead .top-rule", { scaleX: 0, transformOrigin: "left center", duration: 0.6, ease: "power2.inOut" }, 0.2);
+      tl.from(".masthead .row > div", { opacity: 0, y: -8, duration: 0.4, stagger: 0.08 }, 0.7);
+      tl.from(".masthead .nameplate", { opacity: 0, scale: 0.85, duration: 0.6, ease: "back.out(1.4)" }, 1.0);
+      tl.from(".masthead .bottom-rule", { scaleX: 0, transformOrigin: "right center", duration: 0.5, ease: "power2.inOut" }, 1.2);
+      tl.from(".tagline", { opacity: 0, x: -15, duration: 0.4 }, 1.5);
+      tl.from(".headline", { opacity: 0, y: 30, duration: 0.8, ease: "power3.out" }, 1.7);
+      tl.from(".byline", { opacity: 0, x: -10, duration: 0.5 }, 2.3);
+      tl.from(".product-stage", { opacity: 0, scale: 0.92, x: 50, duration: 1.0, ease: "power3.out" }, 2.6);
+      tl.from(".callout", { opacity: 0, x: -40, duration: 0.6, ease: "power3.out" }, 3.2);
+      tl.from(".footer", { opacity: 0, y: 20, duration: 0.5 }, 3.8);
+      tl.from(".footer-col", { opacity: 0, y: 20, duration: 0.5, stagger: 0.15 }, 3.9);
+      tl.to(".footer-col.cta .value", { scale: 1.06, duration: 0.5, yoyo: true, repeat: 2, ease: "sine.inOut" }, 5.0);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat+Brush&family=M+PLUS+Rounded+1c:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1000px; height: 1500px;
+        overflow: hidden;
+        font-family: 'Fredoka', sans-serif;
+        background: #ffe0ec;
+        color: #5a2a4a;
+      }
+      .pin {
+        position: relative;
+        width: 1000px; height: 1500px;
+        background:
+          radial-gradient(ellipse at 30% 20%, #fff5fa 0%, #ffd0e2 40%, #ffb8d4 100%);
+        overflow: hidden;
+      }
+
+      /* Cloudy soft pattern */
+      .clouds {
+        position: absolute; inset: 0;
+        z-index: 1;
+        opacity: 0.5;
+      }
+
+      /* sparkles scattered */
+      .sparkle { position: absolute; z-index: 8; }
+      .sp-1 { top: 80px; right: 60px; }
+      .sp-2 { top: 280px; left: 50px; }
+      .sp-3 { top: 540px; right: 100px; }
+      .sp-4 { top: 920px; left: 40px; }
+      .sp-5 { top: 1100px; right: 80px; }
+      .sp-6 { top: 360px; right: 30px; }
+      .sp-7 { top: 1240px; left: 350px; }
+
+      .stars-bg { position: absolute; z-index: 4; }
+      .star-1 { top: 60px; left: 40px; }
+      .star-2 { top: 230px; right: 110px; }
+      .star-3 { top: 1320px; right: 60px; }
+
+      /* TOP — title with kawaii burst */
+      .header {
+        position: absolute;
+        top: 80px; left: 60px; right: 60px;
+        z-index: 12;
+        text-align: center;
+      }
+      .header .eyebrow {
+        display: inline-block;
+        background: #fff;
+        color: #ff5c8a;
+        font-family: 'Caveat Brush', cursive;
+        font-size: 28px;
+        padding: 6px 20px;
+        border-radius: 100px;
+        border: 3px solid #ff5c8a;
+        margin-bottom: 14px;
+        box-shadow: 4px 4px 0 #ff5c8a;
+        transform: rotate(-2deg);
+      }
+      .header h1 {
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        font-weight: 900;
+        font-size: 132px;
+        line-height: 0.92;
+        color: #5a2a4a;
+        letter-spacing: -3px;
+      }
+      .header h1 .heart {
+        display: inline-block;
+        color: #ff5c8a;
+        font-size: 80px;
+        vertical-align: middle;
+      }
+      .header h1 .pink {
+        background: #ff5c8a;
+        color: #fff;
+        padding: 4px 16px 8px;
+        border-radius: 24px;
+        display: inline-block;
+        transform: rotate(-3deg);
+      }
+
+      /* Cute sun-rays around product */
+      .sun-rays {
+        position: absolute;
+        top: 580px; left: 50%;
+        transform: translateX(-50%);
+        width: 700px; height: 700px;
+        z-index: 5;
+      }
+
+      /* Product hero cutout */
+      .product-stage {
+        position: absolute;
+        top: 480px; left: 50%;
+        transform: translateX(-50%) rotate(-4deg);
+        width: 660px; height: 560px;
+        background: #ffffff;
+        border-radius: 32px;
+        box-shadow: 0 24px 40px rgba(90,42,74,0.2), 0 0 60px rgba(255,184,212,0.6);
+        padding: 24px;
+        z-index: 9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .product-stage img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        filter:
+          drop-shadow(0 22px 28px rgba(255,92,138,0.35))
+          drop-shadow(0 6px 10px rgba(90,42,74,0.18))
+          saturate(1.05);
+      }
+
+      /* Cute mascot blob next to product */
+      .mascot {
+        position: absolute;
+        top: 770px; left: 60px;
+        z-index: 10;
+        width: 130px; height: 130px;
+        transform: rotate(-8deg);
+      }
+
+      /* Speech bubble */
+      .speech {
+        position: absolute;
+        top: 670px; left: 60px;
+        z-index: 14;
+        background: #fff;
+        border: 4px solid #5a2a4a;
+        padding: 18px 22px;
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        font-weight: 700;
+        font-size: 30px;
+        color: #5a2a4a;
+        border-radius: 20px;
+        line-height: 1.2;
+        max-width: 200px;
+        text-align: center;
+        transform: rotate(-3deg);
+        box-shadow: 5px 5px 0 #5a2a4a;
+      }
+      .speech::after {
+        content: "";
+        position: absolute;
+        bottom: -20px; left: 30px;
+        width: 0; height: 0;
+        border: 12px solid transparent;
+        border-top: 22px solid #fff;
+        border-bottom: 0;
+      }
+      .speech::before {
+        content: "";
+        position: absolute;
+        bottom: -28px; left: 26px;
+        width: 0; height: 0;
+        border: 14px solid transparent;
+        border-top: 28px solid #5a2a4a;
+        border-bottom: 0;
+      }
+
+      /* Sticker stack */
+      .sticker {
+        position: absolute;
+        z-index: 16;
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        font-weight: 800;
+        font-size: 24px;
+        text-transform: uppercase;
+        padding: 14px 24px;
+        border-radius: 100px;
+        box-shadow: 4px 4px 0 #5a2a4a;
+        border: 3px solid #5a2a4a;
+        white-space: nowrap;
+      }
+      .stick-1 { top: 540px; right: 40px; background: #ffea2e; color: #5a2a4a; transform: rotate(8deg); }
+      .stick-2 { top: 850px; right: 30px; background: #00d4aa; color: #fff; transform: rotate(-6deg); }
+      .stick-3 { top: 990px; right: 60px; background: #af6cff; color: #fff; transform: rotate(4deg); }
+
+      /* Heart price */
+      .price-heart {
+        position: absolute;
+        top: 1080px; left: 50%;
+        transform: translateX(-50%);
+        z-index: 16;
+        width: 360px; height: 280px;
+      }
+      .price-heart svg { position: absolute; top: 0; left: 0; }
+      .price-heart .text {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        color: #fff;
+      }
+      .price-heart .label {
+        font-family: 'Caveat Brush', cursive;
+        font-size: 30px;
+        line-height: 1;
+        margin-bottom: 4px;
+      }
+      .price-heart .price {
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        font-weight: 900;
+        font-size: 100px;
+        line-height: 0.85;
+      }
+      .price-heart .cents { font-size: 44px; vertical-align: top; }
+
+      /* Bottom CTA */
+      .cta {
+        position: absolute;
+        bottom: 60px; left: 60px; right: 60px;
+        z-index: 14;
+        background: #5a2a4a;
+        color: #fff;
+        border-radius: 100px;
+        padding: 22px 30px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 10px 0 #2e1224, 0 16px 28px rgba(90,42,74,0.4);
+      }
+      .cta .text {
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        font-weight: 800;
+        font-size: 40px;
+        letter-spacing: 1px;
+      }
+      .cta .text .small {
+        display: block;
+        font-family: 'Caveat Brush', cursive;
+        font-size: 24px;
+        opacity: 0.85;
+        font-weight: 400;
+        margin-top: 2px;
+      }
+      .cta .arrow {
+        background: #ff5c8a;
+        color: #fff;
+        width: 84px; height: 84px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        font-size: 44px;
+        font-weight: 900;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1000" data-height="1500">
+      <div class="pin">
+        <!-- soft cloud blobs -->
+        <svg class="clouds" width="1000" height="1500" viewBox="0 0 1000 1500" preserveAspectRatio="none">
+          <ellipse cx="100" cy="180" rx="120" ry="40" fill="#fff" opacity="0.7"/>
+          <ellipse cx="900" cy="380" rx="180" ry="50" fill="#fff" opacity="0.6"/>
+          <ellipse cx="50" cy="1000" rx="160" ry="50" fill="#fff" opacity="0.55"/>
+          <ellipse cx="950" cy="1300" rx="200" ry="55" fill="#fff" opacity="0.6"/>
+        </svg>
+
+        <!-- sparkles -->
+        <svg class="sparkle sp-1" width="46" height="46" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#ff5c8a"/></svg>
+        <svg class="sparkle sp-2" width="32" height="32" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#af6cff"/></svg>
+        <svg class="sparkle sp-3" width="38" height="38" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#ffea2e"/></svg>
+        <svg class="sparkle sp-4" width="42" height="42" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#00d4aa"/></svg>
+        <svg class="sparkle sp-5" width="34" height="34" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#ff5c8a"/></svg>
+        <svg class="sparkle sp-6" width="28" height="28" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#fff" stroke="#ff5c8a" stroke-width="1"/></svg>
+        <svg class="sparkle sp-7" width="36" height="36" viewBox="0 0 24 24"><path d="M12 1L13.5 9.5 22 11 13.5 12.5 12 22 10.5 12.5 2 11 10.5 9.5Z" fill="#af6cff"/></svg>
+
+        <!-- stars (multi-point) -->
+        <svg class="stars-bg star-1" width="50" height="50" viewBox="0 0 50 50">
+          <path d="M25 5 L29 20 L45 22 L33 32 L37 47 L25 38 L13 47 L17 32 L5 22 L21 20 Z" fill="#fff" stroke="#ff5c8a" stroke-width="2"/>
+        </svg>
+        <svg class="stars-bg star-2" width="44" height="44" viewBox="0 0 50 50">
+          <path d="M25 5 L29 20 L45 22 L33 32 L37 47 L25 38 L13 47 L17 32 L5 22 L21 20 Z" fill="#ffea2e" stroke="#5a2a4a" stroke-width="2"/>
+        </svg>
+        <svg class="stars-bg star-3" width="56" height="56" viewBox="0 0 50 50">
+          <path d="M25 5 L29 20 L45 22 L33 32 L37 47 L25 38 L13 47 L17 32 L5 22 L21 20 Z" fill="#af6cff" stroke="#5a2a4a" stroke-width="2"/>
+        </svg>
+
+        <!-- sun rays (decorative behind product) -->
+        <svg class="sun-rays" viewBox="0 0 700 700">
+          <g stroke="#ffd0e2" stroke-width="3" stroke-linecap="round" opacity="0.9">
+            <line x1="350" y1="40" x2="350" y2="100"/>
+            <line x1="350" y1="600" x2="350" y2="660"/>
+            <line x1="40" y1="350" x2="100" y2="350"/>
+            <line x1="600" y1="350" x2="660" y2="350"/>
+            <line x1="130" y1="130" x2="172" y2="172"/>
+            <line x1="528" y1="528" x2="570" y2="570"/>
+            <line x1="528" y1="172" x2="570" y2="130"/>
+            <line x1="130" y1="570" x2="172" y2="528"/>
+            <line x1="200" y1="60" x2="220" y2="120"/>
+            <line x1="500" y1="60" x2="480" y2="120"/>
+            <line x1="60" y1="200" x2="120" y2="220"/>
+            <line x1="640" y1="200" x2="580" y2="220"/>
+            <line x1="60" y1="500" x2="120" y2="480"/>
+            <line x1="640" y1="500" x2="580" y2="480"/>
+            <line x1="200" y1="640" x2="220" y2="580"/>
+            <line x1="500" y1="640" x2="480" y2="580"/>
+          </g>
+        </svg>
+
+        <div class="header">
+          <div class="eyebrow">~ Pinterest Pick ~</div>
+          <h1>
+            so kawaii<br>
+            so <span class="pink">accurate</span> <span class="heart">♥</span>
+          </h1>
+        </div>
+
+        <div class="product-stage">
+          <img src="{{ image_path }}" alt="Etekcity Digital Kitchen Scale">
+        </div>
+
+        <!-- mascot blob -->
+        <svg class="mascot" viewBox="0 0 130 130">
+          <ellipse cx="65" cy="80" rx="50" ry="42" fill="#fff" stroke="#5a2a4a" stroke-width="3"/>
+          <circle cx="50" cy="75" r="5" fill="#5a2a4a"/>
+          <circle cx="80" cy="75" r="5" fill="#5a2a4a"/>
+          <circle cx="48" cy="73" r="1.5" fill="#fff"/>
+          <circle cx="78" cy="73" r="1.5" fill="#fff"/>
+          <path d="M55 92 Q 65 100 75 92" stroke="#5a2a4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="38" cy="88" rx="6" ry="4" fill="#ffb8d4" opacity="0.7"/>
+          <ellipse cx="92" cy="88" rx="6" ry="4" fill="#ffb8d4" opacity="0.7"/>
+          <!-- ears -->
+          <ellipse cx="35" cy="50" rx="10" ry="14" fill="#fff" stroke="#5a2a4a" stroke-width="3" transform="rotate(-15 35 50)"/>
+          <ellipse cx="95" cy="50" rx="10" ry="14" fill="#fff" stroke="#5a2a4a" stroke-width="3" transform="rotate(15 95 50)"/>
+          <!-- bow -->
+          <path d="M58 38 L65 30 L72 38 L65 45 Z" fill="#ff5c8a" stroke="#5a2a4a" stroke-width="2"/>
+        </svg>
+
+        <!-- speech -->
+        <div class="speech">
+          ★ {{ rating }} / 5<br>
+            loved by<br>
+            {{ review_count_short }} cooks!
+        </div>
+
+        <!-- stickers -->
+        <div class="sticker stick-1">★ STAR PICK</div>
+        <div class="sticker stick-2">{{ size_label }} MAX!</div>
+        <div class="sticker stick-3">5 UNITS ✨</div>
+
+        <!-- price heart -->
+        <div class="price-heart">
+          <svg width="360" height="280" viewBox="0 0 280 220">
+            <path d="M140 200 C 30 130, 30 50, 80 30 C 120 15, 140 50, 140 70 C 140 50, 160 15, 200 30 C 250 50, 250 130, 140 200 Z"
+                  fill="#ff5c8a" stroke="#5a2a4a" stroke-width="4"/>
+          </svg>
+          <div class="text">
+            <div class="label">today only</div>
+            <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
+          </div>
+        </div>
+
+        <!-- CTA -->
+        <div class="cta">
+          <div class="text">
+            SHOP IT! ♥
+            <span class="small">on amazon · go go go ~</span>
+          </div>
+          <div class="arrow">→</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.from(".clouds", { opacity: 0, duration: 0.6 }, 0);
+      tl.from(".stars-bg", { opacity: 0, scale: 0.5, rotation: 180, duration: 0.7, stagger: 0.12, ease: "back.out(1.5)" }, 0.2);
+      tl.from(".sparkle", { opacity: 0, scale: 0.4, duration: 0.5, stagger: 0.08, ease: "back.out(1.6)" }, 0.4);
+      tl.to(".sparkle", { scale: 1.2, duration: 0.5, stagger: 0.15, yoyo: true, repeat: 3, ease: "sine.inOut" }, 1.5);
+      tl.from(".header .eyebrow", { opacity: 0, y: -15, scale: 0.7, rotation: -5, duration: 0.6, ease: "back.out(1.6)" }, 0.8);
+      tl.from(".header h1", { opacity: 0, y: 30, duration: 0.8, ease: "back.out(1.3)" }, 1.1);
+      tl.to(".header h1 .heart", { scale: 1.25, duration: 0.4, yoyo: true, repeat: 5, ease: "sine.inOut" }, 1.8);
+      tl.from(".sun-rays", { opacity: 0, scale: 0.5, rotation: -45, duration: 1.0, ease: "power3.out" }, 1.8);
+      tl.to(".sun-rays", { rotation: 360, duration: 6, ease: "none" }, 1.8);
+      tl.from(".product-stage", { opacity: 0, scale: 0.6, rotation: -15, duration: 0.9, ease: "back.out(1.4)" }, 2.1);
+      tl.from(".mascot", { opacity: 0, y: 50, rotation: -25, duration: 0.7, ease: "back.out(1.5)" }, 2.6);
+      tl.to(".mascot", { y: -10, duration: 0.5, yoyo: true, repeat: 3, ease: "sine.inOut" }, 3.2);
+      tl.from(".speech", { opacity: 0, scale: 0.5, rotation: 5, duration: 0.6, ease: "back.out(1.6)" }, 3.0);
+      tl.from(".sticker", { opacity: 0, scale: 0.4, rotation: 90, duration: 0.5, stagger: 0.12, ease: "back.out(1.8)" }, 3.4);
+      tl.from(".price-heart", { opacity: 0, scale: 0.5, duration: 0.7, ease: "back.out(1.5)" }, 4.0);
+      tl.to(".price-heart", { scale: 1.06, duration: 0.4, yoyo: true, repeat: 3, ease: "sine.inOut" }, 4.5);
+      tl.from(".cta", { opacity: 0, y: 30, duration: 0.6, ease: "back.out(1.3)" }, 4.8);
+      tl.to(".cta .arrow", { rotation: 360, duration: 0.8, ease: "back.out(1.3)" }, 5.2);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

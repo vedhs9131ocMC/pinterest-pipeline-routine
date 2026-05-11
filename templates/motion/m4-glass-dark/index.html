@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1000px; height: 1500px;
+        overflow: hidden;
+        font-family: 'Inter', sans-serif;
+        background: #050714;
+        color: #fff;
+      }
+      .pin {
+        position: relative;
+        width: 1000px; height: 1500px;
+        background:
+          radial-gradient(circle at 50% 35%, #1f3a8a 0%, #0a1230 40%, #050714 80%),
+          #050714;
+        overflow: hidden;
+      }
+
+      /* starfield noise */
+      .stars {
+        position: absolute; inset: 0;
+        background-image: radial-gradient(rgba(255,255,255,0.4) 1px, transparent 1.5px);
+        background-size: 30px 30px;
+        opacity: 0.18;
+        mix-blend-mode: screen;
+      }
+
+      /* glow halo behind product */
+      .halo {
+        position: absolute;
+        top: 380px; left: 50%;
+        transform: translateX(-50%);
+        width: 700px; height: 700px;
+        background: radial-gradient(circle, rgba(255,179,0,0.32) 0%, rgba(255,140,50,0.12) 40%, rgba(255,140,50,0) 65%);
+        z-index: 1;
+        filter: blur(20px);
+      }
+
+      /* top brand strip */
+      .brand-strip {
+        position: absolute;
+        top: 60px; left: 0; width: 100%;
+        z-index: 12;
+        text-align: center;
+      }
+      .brand-strip .pre {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 6px;
+        text-transform: uppercase;
+        color: #FFB300;
+        margin-bottom: 22px;
+      }
+      .brand-strip .pre::before, .brand-strip .pre::after {
+        content: "—";
+        margin: 0 14px;
+        color: #FFB300;
+        opacity: 0.5;
+      }
+      .brand-strip .title {
+        font-family: 'Archivo Black', sans-serif;
+        font-size: 110px;
+        line-height: 0.92;
+        letter-spacing: -3px;
+        color: #fff;
+      }
+      .brand-strip .title .gold {
+        background: linear-gradient(135deg, #FFE082 0%, #FFB300 50%, #FF8F00 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .brand-strip .sub {
+        margin-top: 18px;
+        font-size: 16px;
+        font-weight: 400;
+        color: #b8c5d0;
+        letter-spacing: 0.5px;
+      }
+
+      /* product hero */
+      .product-stage {
+        position: absolute;
+        top: 480px; left: 50%;
+        transform: translateX(-50%);
+        width: 760px; height: 600px;
+        background: #ffffff;
+        border-radius: 32px;
+        box-shadow: 0 36px 60px rgba(0,0,0,0.5), 0 0 80px rgba(255,179,0,0.25);
+        overflow: hidden;
+        padding: 30px;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .product-stage img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        filter:
+          brightness(1.1)
+          contrast(1.1)
+          drop-shadow(0 0 60px rgba(255,179,0,0.5))
+          drop-shadow(0 30px 40px rgba(0,0,0,0.6));
+      }
+
+      /* Floor reflection */
+      .floor-reflect {
+        position: absolute;
+        top: 870px; left: 50%;
+        transform: translateX(-50%);
+        width: 480px; height: 24px;
+        background: radial-gradient(ellipse at center, rgba(255,179,0,0.25) 0%, rgba(0,0,0,0) 70%);
+        z-index: 4;
+        filter: blur(3px);
+      }
+
+      /* Glass card — rating top left */
+      .glass {
+        background: rgba(255,255,255,0.07);
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 20px;
+        padding: 18px 22px;
+        box-shadow:
+          0 20px 40px rgba(0,0,0,0.4),
+          inset 0 1px 0 rgba(255,255,255,0.2);
+      }
+
+      .rating-card {
+        position: absolute;
+        top: 540px; left: 20px;
+        z-index: 14;
+        width: 240px;
+      }
+      .rating-card .row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+      .rating-card .num {
+        font-family: 'Archivo Black', sans-serif;
+        font-size: 60px;
+        color: #fff;
+        line-height: 1;
+      }
+      .rating-card .stars { display: flex; gap: 2px; }
+      .rating-card .star {
+        width: 12px; height: 12px;
+        background: #FFB300;
+        clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+      }
+      .rating-card .reviews {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: #b8c5d0;
+      }
+
+      /* Spec card right */
+      .spec-card {
+        position: absolute;
+        top: 700px; right: 20px;
+        z-index: 14;
+        width: 260px;
+      }
+      .spec-card .label {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #FFB300;
+        margin-bottom: 10px;
+      }
+      .spec-card .row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 20px;
+        color: #d8e0e8;
+        padding: 5px 0;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+      }
+      .spec-card .row:last-child { border-bottom: none; }
+      .spec-card .row .v { font-weight: 700; color: #fff; }
+
+      /* Bottom CTA card with price */
+      .cta-card {
+        position: absolute;
+        bottom: 70px; left: 50px; right: 50px;
+        z-index: 14;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 26px 32px;
+      }
+      .cta-card .price-block .label {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #b8c5d0;
+        margin-bottom: 4px;
+      }
+      .cta-card .price-block .price {
+        font-family: 'Archivo Black', sans-serif;
+        font-size: 96px;
+        line-height: 1;
+        background: linear-gradient(135deg, #FFE082 0%, #FFB300 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .cta-card .price-block .price .cents { font-size: 46px; }
+      .cta-card .price-block .strike {
+        font-size: 14px;
+        font-weight: 500;
+        color: #b8c5d0;
+        opacity: 0.7;
+        text-decoration: line-through;
+        margin-left: 8px;
+      }
+      .cta-card .btn {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 26px 36px;
+        background: linear-gradient(135deg, #FFB300 0%, #FF8F00 100%);
+        color: #050714;
+        font-family: 'Archivo Black', sans-serif;
+        font-size: 28px;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        border-radius: 100px;
+        box-shadow:
+          0 12px 24px rgba(255,143,0,0.4),
+          inset 0 1px 0 rgba(255,255,255,0.4);
+      }
+      .cta-card .btn .arr { font-family: 'Inter', sans-serif; font-size: 36px; font-weight: 900; }
+
+      /* Tiny corner brand */
+      .corner-brand {
+        position: absolute;
+        bottom: 30px; left: 50%;
+        transform: translateX(-50%);
+        z-index: 12;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #6a7888;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1000" data-height="1500">
+      <div class="pin">
+        <div class="stars"></div>
+        <div class="halo"></div>
+
+        <div class="brand-strip">
+          <div class="pre">Kitchen Finds · Premium Pick</div>
+          <div class="title">PRECISION,<br><span class="gold">REDEFINED.</span></div>
+          <div class="sub">{{ features|join(" · ") }}</div>
+        </div>
+
+        <div class="product-stage">
+          <img src="{{ image_path }}" alt="Etekcity Digital Kitchen Scale">
+        </div>
+        <div class="floor-reflect"></div>
+
+        <div class="rating-card glass">
+          <div class="row">
+            <div class="num">{{ rating }}</div>
+            <div>
+              <div class="stars">
+                <div class="star"></div><div class="star"></div><div class="star"></div><div class="star"></div><div class="star"></div>
+              </div>
+              <div class="reviews">{{ review_count_short }} reviews</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="spec-card glass">
+          <div class="label">SPEC</div>
+          <div class="row"><span>Capacity</span><span class="v">5 kg</span></div>
+          <div class="row"><span>Units</span><span class="v">5</span></div>
+          <div class="row"><span>Display</span><span class="v">Backlit</span></div>
+          <div class="row"><span>Body</span><span class="v">304 SS</span></div>
+        </div>
+
+        <div class="cta-card glass">
+          <div class="price-block">
+            <div class="label">Today on Amazon</div>
+            <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span><span class="strike">${{ strike_price }}</span></div>
+          </div>
+          <div class="btn">SHOP <span class="arr">→</span></div>
+        </div>
+
+        <div class="corner-brand">— A Kitchen Finds Pick —</div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.from(".stars", { opacity: 0, duration: 0.6 }, 0);
+      tl.from(".halo", { opacity: 0, scale: 0.6, duration: 1.2, ease: "power2.out" }, 0.2);
+      tl.from(".brand-strip .pre", { opacity: 0, y: -10, duration: 0.5 }, 0.3);
+      tl.from(".brand-strip .title", { opacity: 0, y: 30, duration: 0.8, ease: "power3.out" }, 0.6);
+      tl.from(".brand-strip .sub", { opacity: 0, duration: 0.5 }, 1.2);
+      tl.from(".product-stage", { opacity: 0, scale: 0.82, duration: 1.0, ease: "power3.out" }, 1.5);
+      tl.from(".floor-reflect", { opacity: 0, scaleX: 0.3, duration: 0.7 }, 2.0);
+      tl.from(".rating-card", { opacity: 0, x: -60, rotation: -8, duration: 0.6, ease: "back.out(1.4)" }, 2.4);
+      tl.from(".spec-card", { opacity: 0, x: 60, duration: 0.6, ease: "back.out(1.4)" }, 2.7);
+      tl.from(".cta-card", { opacity: 0, y: 40, duration: 0.7, ease: "power3.out" }, 3.2);
+      tl.from(".corner-brand", { opacity: 0, duration: 0.4 }, 3.8);
+      tl.to(".cta-card .btn", { scale: 1.06, duration: 0.4, yoyo: true, repeat: 2, ease: "sine.inOut" }, 4.2);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
