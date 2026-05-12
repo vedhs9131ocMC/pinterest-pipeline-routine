@@ -180,6 +180,10 @@ class PinterestBrowserPoster:
         page.goto(PIN_BUILDER_URL, wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
 
+        # Pinterest 2026-05-12: with accumulated pin drafts, builder opens with
+        # "Pin drafts (N)" sidebar pinned open, shifting layout. Dismiss it.
+        self._dismiss_drafts_panel()
+
         # Upload image — file input is hidden but exists in DOM
         logger.info(f"Uploading image: {image_path}")
         try:
@@ -189,15 +193,26 @@ class PinterestBrowserPoster:
             self._save_debug_artifact("upload_failed")
             raise PinterestPosterError(f"image upload failed: {e}") from e
 
-        page.wait_for_timeout(6000)  # let upload + preview render
+        # Wait longer for video uploads (MP4) — Pinterest needs more time to
+        # process + preview-generate. 10s covers both image and video.
+        page.wait_for_timeout(10000)
 
         # --- Title ---
         # Pinterest 2026-05 storyboard pin builder. Anchor: #storyboard-selector-title.
         # Use keystroke-based fill (.type) NOT .fill() — title is a React-controlled
         # input and .fill() silently fails to trigger onChange, leaving the field empty
         # while Playwright reports success. (Verified 2026-05-11 smoke test failure.)
+        # 2026-05-12: 3 retry attempts (Pinterest occasionally takes longer to mount
+        # title control after MP4 upload — first fill lands on empty/detached node).
         logger.info("Filling title")
-        title_filled = self._fill_title_robust(title)
+        title_filled = False
+        for attempt in range(3):
+            if attempt > 0:
+                logger.info(f"Title: retry attempt {attempt+1}/3 after 4s wait")
+                page.wait_for_timeout(4000)
+            if self._fill_title_robust(title):
+                title_filled = True
+                break
         if not title_filled:
             self._save_debug_artifact("title_not_found")
             raise PinterestPosterError("Could not find title field")
@@ -487,6 +502,44 @@ class PinterestBrowserPoster:
             except Exception:
                 continue
         return False
+
+    def _dismiss_drafts_panel(self) -> None:
+        """Close the 'Pin drafts (N)' sidebar if it auto-opened.
+
+        Pinterest 2026-05-12: with accumulated drafts (from earlier publish failures),
+        the pin-creation-tool URL auto-opens a left sidebar listing drafts. This
+        shifts the right-column layout and empirically interferes with subsequent
+        title fill. Click the close (X) button if visible. No-op if absent.
+        """
+        page = self.page
+        candidates = [
+            'button[aria-label*="Close pin drafts" i]',
+            'button[aria-label="Close" i]:near(:text("Pin drafts"))',
+            'div:has-text("Pin drafts") button[aria-label="Close" i]',
+            'button:has(svg[aria-label*="dismiss" i])',
+        ]
+        for sel in candidates:
+            try:
+                btn = page.locator(sel).first
+                if btn.count() > 0 and btn.is_visible(timeout=500):
+                    btn.click(force=True, timeout=2000)
+                    logger.info(f"Pin drafts panel: dismissed via {sel}")
+                    page.wait_for_timeout(800)
+                    return
+            except Exception:
+                continue
+        # Fallback: text-based — click an X near "Pin drafts" header
+        try:
+            heading = page.get_by_text("Pin drafts (", exact=False).first
+            if heading.count() > 0:
+                # Locate the X button as the heading's sibling in the same panel
+                close_btn = heading.locator("xpath=ancestor::*[1]//button").first
+                if close_btn.count() > 0:
+                    close_btn.click(force=True, timeout=2000)
+                    logger.info("Pin drafts panel: dismissed via heading-adjacent button")
+                    page.wait_for_timeout(800)
+        except Exception:
+            pass
 
     def _fill_title_robust(self, value: str) -> bool:
         """Fill the title input using keystroke events (Pinterest React-controlled).

@@ -33,20 +33,23 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = ROOT / "templates" / "motion"
 
-# Templates that do NOT reference strike_price or savings_pct.
-# See README in templates/motion/. Expand after Amazon scraper extracts list_price.
-STRIKE_SAFE_TEMPLATES = ["m5-magazine", "m10-anime-cute"]
-
-# Full inventory (for future use once list_price scraping lands).
+# Full template pool (random pick).
+# 2026-05-12: m1/m4/m8/m9 now wrap strike_price + savings_pct in {% if %} Jinja
+# conditionals so strike-element renders invisibly when scraper hasn't extracted
+# real list_price. m5/m6/m10 never had strike. → All 7 safe to use.
 ALL_TEMPLATES = [
     "m1-kraft-editorial",
     "m4-glass-dark",
     "m5-magazine",
     "m6-kraft-botanical",
     "m8-risograph",
-    "m9-shopee",
-    "m10-anime-cute",
+    # m9-shopee + m10-anime-cute disabled 2026-05-12 — both consistently hang
+    # at hyperframes render (>480s timeout). Re-add if root cause fixed.
+    # "m9-shopee",
+    # "m10-anime-cute",
 ]
+# Kept for backward compat with callers that import it.
+STRIKE_SAFE_TEMPLATES = ALL_TEMPLATES
 
 
 class MotionRenderError(Exception):
@@ -142,10 +145,11 @@ def build_motion_context(product: dict[str, Any], slug: str) -> dict[str, Any]:
     else:
         product_subline = "tested in real kitchens"
 
-    # strike_price + savings_pct: fabricated for templates that need them.
-    # MotionRenderer caller decides whether to use strike-requiring template.
-    strike_price = f"{price_f * 1.4:.2f}" if price_f else ""
-    savings_pct = "30" if price_f else ""
+    # strike_price + savings_pct: intentionally EMPTY — templates wrap these in
+    # {% if strike_price %}...{% endif %} so visual strike element hides cleanly
+    # without fabricating a misleading discount. See feedback_strike_price_safety_rule.md.
+    strike_price = ""
+    savings_pct = ""
 
     return {
         "image_path": "assets/product.jpg",
@@ -229,7 +233,7 @@ def render_motion_pin(
     `source_image` will be copied to scratch as assets/product.jpg.
     `output_mp4` is the permanent destination — directory will be created if needed.
     """
-    pool = template_pool or STRIKE_SAFE_TEMPLATES
+    pool = template_pool or ALL_TEMPLATES
     chosen = template_choice or random.choice(pool)
     template_dir = TEMPLATES_DIR / chosen
     if not template_dir.exists():
@@ -240,12 +244,24 @@ def render_motion_pin(
         shutil.rmtree(scratch)
     shutil.copytree(template_dir, scratch)
 
-    # copy product photo
+    # copy product photo. Defensive auto-resize: hyperframes' bundled chrome-headless-shell
+    # has been observed to hang on large progressive JPEGs (homaxy 2026-05-12: 1401×1255
+    # progressive caused repeat render timeouts; downsizing to 800px + baseline fixed it).
+    # Cap source photo at 800px largest side, baseline JPEG, quality 82.
     assets_dir = scratch / "assets"
     assets_dir.mkdir(exist_ok=True)
     photo_dest = assets_dir / "product.jpg"
-    shutil.copy2(source_image, photo_dest)
-    logger.info(f"motion[{chosen}]: scratch={scratch} photo={photo_dest.name}")
+    try:
+        from PIL import Image
+        img = Image.open(source_image).convert("RGB")
+        img.thumbnail((800, 800), Image.LANCZOS)
+        img.save(photo_dest, "JPEG", quality=82, progressive=False, optimize=True)
+        logger.info(f"motion[{chosen}]: scratch={scratch} photo resized to {img.size}")
+    except Exception as e:
+        # Fallback to raw copy if PIL unavailable / unsupported format
+        logger.warning(f"motion[{chosen}]: image resize failed ({e}); copying raw")
+        shutil.copy2(source_image, photo_dest)
+        logger.info(f"motion[{chosen}]: scratch={scratch} photo={photo_dest.name}")
 
     # substitute Jinja in index.html
     context = build_motion_context(product, slug)

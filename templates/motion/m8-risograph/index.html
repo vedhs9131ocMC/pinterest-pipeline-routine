@@ -285,7 +285,7 @@
         <div class="speech-bubble">
           ONLY<br>
           ${{ price_dollars }}.<span style="font-size:24px;">{{ price_cents }}</span><br>
-          <span class="strike">${{ strike_price }}</span>
+          {% if strike_price %}<span class="strike">${{ strike_price }}</span>{% endif %}
         </div>
 
         <div class="cta-strip">

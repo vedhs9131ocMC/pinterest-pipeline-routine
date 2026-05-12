@@ -323,7 +323,7 @@
         </div>
 
         <div class="price-block">
-          <div class="strike-line">${{ strike_price }} <span class="pct">-{{ savings_pct }}%</span></div>
+          {% if strike_price %}<div class="strike-line">${{ strike_price }} <span class="pct">-{{ savings_pct }}%</span></div>{% endif %}
           <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
         </div>
 

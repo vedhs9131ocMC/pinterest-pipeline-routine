@@ -296,7 +296,7 @@
         <div class="cta-card glass">
           <div class="price-block">
             <div class="label">Today on Amazon</div>
-            <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span><span class="strike">${{ strike_price }}</span></div>
+            <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span>{% if strike_price %}<span class="strike">${{ strike_price }}</span>{% endif %}</div>
           </div>
           <div class="btn">SHOP <span class="arr">→</span></div>
         </div>

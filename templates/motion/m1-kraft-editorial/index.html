@@ -220,7 +220,7 @@
 
         <div id="seal" class="wax-seal">
           <div class="label">today only</div>
-          <div class="strike">${{ strike_price }}</div>
+          {% if strike_price %}<div class="strike">${{ strike_price }}</div>{% endif %}
           <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
           <div class="ribbon">on amazon</div>
         </div>
