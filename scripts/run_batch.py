@@ -80,16 +80,28 @@ RESULTS_LOG = ROOT / "data" / "batch-results.log"
 
 
 def load_queue_items(limit: int | None = None) -> list[dict[str, Any]]:
+    """Load queue items. Only motion-ready (has video_path) — static-only items
+    are skipped (Harto preference 2026-05-12: never post static fallback). Items
+    lacking video_path stay queued indefinitely; expected to be motion-backfilled
+    by a separate process before cron picks them up.
+    """
     if not QUEUE_DIR.exists():
         return []
     items = []
+    skipped_static = 0
     for p in sorted(QUEUE_DIR.glob("*.json")):
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
-            data["_source_file"] = p
-            items.append(data)
         except json.JSONDecodeError as e:
             log.warning(f"Skipping malformed queue file {p.name}: {e}")
+            continue
+        if not data.get("video_path"):
+            skipped_static += 1
+            continue
+        data["_source_file"] = p
+        items.append(data)
+    if skipped_static:
+        log.info(f"Skipped {skipped_static} static-only queue items (no video_path)")
     if limit:
         items = items[:limit]
     return items
