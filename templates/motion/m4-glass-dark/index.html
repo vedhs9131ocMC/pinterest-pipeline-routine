@@ -264,12 +264,12 @@
 
         <div class="brand-strip">
           <div class="pre">Kitchen Finds · Premium Pick</div>
-          <div class="title">PRECISION,<br><span class="gold">REDEFINED.</span></div>
+          <div class="title">EDITOR'S<br><span class="gold">PICK.</span></div>
           <div class="sub">{{ features|join(" · ") }}</div>
         </div>
 
         <div class="product-stage">
-          <img src="{{ image_path }}" alt="Etekcity Digital Kitchen Scale">
+          <img src="{{ image_path }}" alt="{{ title }}">
         </div>
         <div class="floor-reflect"></div>
 
@@ -287,10 +287,9 @@
 
         <div class="spec-card glass">
           <div class="label">SPEC</div>
-          <div class="row"><span>Capacity</span><span class="v">5 kg</span></div>
-          <div class="row"><span>Units</span><span class="v">5</span></div>
-          <div class="row"><span>Display</span><span class="v">Backlit</span></div>
-          <div class="row"><span>Body</span><span class="v">304 SS</span></div>
+{% for f in features[:4] -%}
+          <div class="row"><span>{{ loop.index }}</span><span class="v">{{ f }}</span></div>
+{% endfor -%}
         </div>
 
         <div class="cta-card glass">

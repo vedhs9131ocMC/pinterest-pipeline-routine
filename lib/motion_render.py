@@ -153,6 +153,7 @@ def build_motion_context(product: dict[str, Any], slug: str) -> dict[str, Any]:
 
     return {
         "image_path": "assets/product.jpg",
+        "title": title,
         "price_dollars": price_dollars,
         "price_cents": price_cents,
         "strike_price": strike_price,
