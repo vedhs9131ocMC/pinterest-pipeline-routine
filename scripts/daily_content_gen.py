@@ -359,7 +359,8 @@ def render_one(asin: str, category: str) -> dict | None:
         pending_record["motion_template"] = render_info["template"]
         log.info(f"  motion_render OK: template={render_info['template']}")
     except (MotionRenderError, Exception) as e:
-        log.warning(f"  motion_render failed, falling back to static image: {e}")
+        log.warning(f"  motion_render failed - skipping pin (no static fallback): {e}")
+        return None
 
     out_json = PENDING / f"{slug}.json"
     out_json.parent.mkdir(parents=True, exist_ok=True)
