@@ -105,7 +105,8 @@
         letter-spacing: 1px;
         color: #111;
       }
-      .hero h1 .red { color: #d62f00; }
+      .hero h1 .red,
+      .hero h1 .emph { color: #d62f00; font-style: normal; }
       .hero h1 .yellow {
         background: #ffea2e;
         padding: 0 12px;
@@ -287,36 +288,20 @@
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1000" data-height="1500">
       <div class="pin">
-        <div class="top-banner">
-          <div class="left">
-            <span class="lightning">⚡</span>
-            <span class="title">FLASH SALE ENDS IN</span>
-          </div>
-          <div class="timer">
-            <span class="digit">02</span>
-            <span class="colon">:</span>
-            <span class="digit">14</span>
-            <span class="colon">:</span>
-            <span class="digit">37</span>
-          </div>
-        </div>
+        <!-- top-banner removed: no real flash-sale timer data available.
+             Re-add with real deal-of-day timestamp if scraper extracts it. -->
 
-        <div class="ribbon">★ BEST SELLER MAY 2026</div>
+        <div class="ribbon">★ {{ tagline }}</div>
 
         <div class="hero">
-          <div class="pre">EDITOR'S KITCHEN PICK</div>
+          <div class="pre">{{ eyebrow }}</div>
           <h1>
-            TOP <span class="red">PICK</span><br>
-            <span class="yellow">TRENDING</span> RIGHT NOW
+            {{ headline_html | safe }}
           </h1>
-          <div class="sub">★ {{ rating }} / 5 • {{ review_count_long }}+ reviews • 1-year warranty</div>
+          <div class="sub">★ {{ rating }} / 5 • {{ review_count_long }}+ reviews</div>
         </div>
 
         <div class="callout red c-1">★ {{ rating }} / {{ review_count_short }}</div>
-        <div class="callout green c-2">✓ READY STOCK</div>
-        <div class="callout yellow c-3">⚡ FREE SHIPPING</div>
-        <div class="callout blue c-4">♻ TOP RATED</div>
-        <div class="callout red c-5">★ TRENDING</div>
 
         <div class="product-stage">
           <img src="{{ image_path }}" alt="{{ title }}">
@@ -327,17 +312,14 @@
           <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
         </div>
 
-        <div class="trust">
-          <div class="tag"><span class="ic">★</span>BEST SELLER</div>
-          <div class="tag"><span class="ic">⚡</span>FAST SHIP</div>
-          <div class="tag"><span class="ic">🛡</span>WARRANTY</div>
-          <div class="tag"><span class="ic">↻</span>7-DAY RETURN</div>
-        </div>
+        <!-- trust badges removed: BEST SELLER / FAST SHIP / WARRANTY / RETURN
+             are claims that need real product-data verification per FTC.
+             Replace with scraper-backed feature pills if/when m9 re-enabled. -->
 
         <div class="cta">
           <div class="text">
-            BUY NOW
-            <span class="small">ON AMAZON · LIMITED STOCK</span>
+            {{ cta_primary }}
+            <span class="small">{{ cta_secondary }}</span>
           </div>
           <div class="arrow">→</div>
         </div>

@@ -77,13 +77,15 @@
         font-size: 80px;
         vertical-align: middle;
       }
-      .header h1 .pink {
+      .header h1 .pink,
+      .header h1 .emph {
         background: #ff5c8a;
         color: #fff;
         padding: 4px 16px 8px;
         border-radius: 24px;
         display: inline-block;
         transform: rotate(-3deg);
+        font-style: normal;
       }
 
       /* Cute sun-rays around product */
@@ -311,10 +313,9 @@
         </svg>
 
         <div class="header">
-          <div class="eyebrow">~ Pinterest Pick ~</div>
+          <div class="eyebrow">{{ tagline }}</div>
           <h1>
-            so kawaii<br>
-            so <span class="pink">cute</span> <span class="heart">♥</span>
+            {{ headline_html | safe }}
           </h1>
         </div>
 
@@ -342,14 +343,12 @@
         <!-- speech -->
         <div class="speech">
           ★ {{ rating }} / 5<br>
-            loved by<br>
-            {{ review_count_short }} cooks!
+          {{ handwritten_quote }}
         </div>
 
-        <!-- stickers -->
-        <div class="sticker stick-1">★ STAR PICK</div>
-        <div class="sticker stick-2">{{ size_label }} MAX!</div>
-        <div class="sticker stick-3">5 UNITS ✨</div>
+        <!-- stickers — only data-backed labels, no fabricated counts -->
+        <div class="sticker stick-1">{{ staff_pick_label }}</div>
+        <div class="sticker stick-2">{{ size_label }}</div>
 
         <!-- price heart -->
         <div class="price-heart">
@@ -358,7 +357,7 @@
                   fill="#ff5c8a" stroke="#5a2a4a" stroke-width="4"/>
           </svg>
           <div class="text">
-            <div class="label">today only</div>
+            <div class="label">{{ wax_seal_label }}</div>
             <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
           </div>
         </div>
@@ -366,8 +365,8 @@
         <!-- CTA -->
         <div class="cta">
           <div class="text">
-            SHOP IT! ♥
-            <span class="small">on amazon · go go go ~</span>
+            {{ cta_primary }}
+            <span class="small">{{ cta_secondary }}</span>
           </div>
           <div class="arrow">→</div>
         </div>

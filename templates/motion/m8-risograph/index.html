@@ -100,9 +100,11 @@
         color: #1a1a3a;
         text-transform: uppercase;
       }
-      .headline .pink {
+      .headline .pink,
+      .headline .emph {
         color: #ff5c8a;
         mix-blend-mode: multiply;
+        font-style: normal;
       }
       .headline::after {
         content: ".";
@@ -263,17 +265,15 @@
           <path d="M30 0 L34 22 L60 26 L40 38 L48 60 L30 46 L12 60 L20 38 L0 26 L26 22 Z" fill="#1f4ec5" style="mix-blend-mode:multiply"/>
         </svg>
 
-        <div class="stamp">★ Editor Pick · Vol 14 ★</div>
+        <div class="stamp">★ {{ tagline }} ★</div>
 
         <div class="headline">
-          Made<br>
-          to <span class="pink">be<br>
-          used</span>
+          {{ headline_html | safe }}
         </div>
 
         <div class="sub-typewriter">
           {{ features[:3]|join(" / ") }}<br>
-          {{ review_count_long }} reviews · tested in real kitchens
+          {{ review_count_long }} reviews · {{ handwritten_quote }}
         </div>
 
         <div class="badge blue b-1">★ {{ rating }} / 5</div>
@@ -283,15 +283,15 @@
         </div>
 
         <div class="speech-bubble">
-          ONLY<br>
+          {{ section_label_price }}<br>
           ${{ price_dollars }}.<span style="font-size:24px;">{{ price_cents }}</span><br>
           {% if strike_price %}<span class="strike">${{ strike_price }}</span>{% endif %}
         </div>
 
         <div class="cta-strip">
           <div class="left">
-            SHOP NOW
-            <span class="small">amazon · today only</span>
+            {{ cta_primary }}
+            <span class="small">{{ cta_secondary }}</span>
           </div>
           <div class="arrow">→</div>
         </div>

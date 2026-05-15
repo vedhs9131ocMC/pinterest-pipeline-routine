@@ -38,18 +38,18 @@
       .masthead .nameplate .dot { color: #c44a1a; }
       .masthead .vol { font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #6b4423; }
 
-      /* HEADLINE — punchy, 2 words */
+      /* HEADLINE — punchy */
       .headline {
         position: absolute;
         top: 100px; left: 60px; right: 60px;
         z-index: 11;
         font-family: 'DM Serif Display', serif;
-        font-size: 130px;
+        font-size: 100px;
         line-height: 0.92;
         letter-spacing: -2px;
         color: #2a1f15;
       }
-      .headline em { font-style: italic; color: #c44a1a; }
+      .headline em, .headline .emph { font-style: italic; color: #c44a1a; }
       .headline .sub {
         display: block;
         font-family: 'Caveat', cursive;
@@ -197,13 +197,13 @@
         <div id="grain" class="grain"></div>
 
         <div id="masthead" class="masthead">
-          <div class="nameplate">Kitchen Finds<span class="dot">.</span></div>
-          <div class="vol">Vol. XIV — May 2026</div>
+          <div class="nameplate">{{ masthead_name }}<span class="dot">.</span></div>
+          <div class="vol">{{ masthead_vol }}</div>
         </div>
 
         <div class="headline" id="headline">
-          The <em>find</em>
-          <span class="sub">we kept coming back to.</span>
+          {{ headline_html | safe }}
+          <span class="sub">{{ handwritten_quote }}</span>
         </div>
 
         <div id="product-card" class="product-card">
@@ -219,14 +219,14 @@
         </div>
 
         <div id="seal" class="wax-seal">
-          <div class="label">today only</div>
+          <div class="label">{{ wax_seal_label }}</div>
           {% if strike_price %}<div class="strike">${{ strike_price }}</div>{% endif %}
           <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
-          <div class="ribbon">on amazon</div>
+          <div class="ribbon">{{ wax_seal_ribbon }}</div>
         </div>
 
         <div id="features" class="features">
-          <div class="pill orange f-pill">★ STAFF PICK</div>
+          <div class="pill orange f-pill">{{ staff_pick_label }}</div>
 {% for f in features[:3] -%}
           <div class="pill{% if loop.first %} dark{% endif %} f-pill">{{ f }}</div>
 {% endfor -%}
@@ -234,8 +234,8 @@
 
         <div id="cta-btn" class="cta">
           <div class="text">
-            Take it home
-            <span class="small">on amazon · today only</span>
+            {{ cta_primary }}
+            <span class="small">{{ cta_secondary }}</span>
           </div>
           <div class="arr">→</div>
         </div>

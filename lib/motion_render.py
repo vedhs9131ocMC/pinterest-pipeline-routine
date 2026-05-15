@@ -264,8 +264,13 @@ def render_motion_pin(
         shutil.copy2(source_image, photo_dest)
         logger.info(f"motion[{chosen}]: scratch={scratch} photo={photo_dest.name}")
 
-    # substitute Jinja in index.html
-    context = build_motion_context(product, slug)
+    # substitute Jinja in index.html. Use copy_gen for ALL visible-text vars
+    # (masthead/headline/pull-quote/cta/etc.) — templates are pure structure now.
+    # build_motion_context() is kept as a deprecated shim; copy_gen.generate_copy()
+    # is the authoritative source.
+    from lib.copy_gen import generate_copy
+    board = product.get("board", "")
+    context = generate_copy(product, chosen, board)
     index_html = scratch / "index.html"
     if not index_html.exists():
         raise MotionRenderError(f"index.html missing in template {chosen}")

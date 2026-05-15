@@ -359,20 +359,18 @@
 
         <!-- top crest -->
         <div class="stamp-top">
-          <div class="crest">est. kitchen pick</div>
-          <div class="arch">Kitchen Finds</div>
+          <div class="crest">{{ tagline }}</div>
+          <div class="arch">{{ masthead_name }}</div>
         </div>
 
         <!-- headline -->
         <div class="headline">
-          The little<br>
-          <em>find</em> that<br>
-          earns its place.
+          {{ headline_html | safe }}
         </div>
 
         <!-- handwritten quote -->
         <div class="handwritten">
-          small wins, daily joys
+          {{ handwritten_quote }}
         </div>
 
         <!-- product on table -->
@@ -384,24 +382,24 @@
 
         <!-- field card / specimen note -->
         <div class="field-card">
-          <div class="header">— field notes —</div>
+          <div class="header">— {{ section_label_features }} —</div>
 {% for f in features[:4] -%}
-          <div class="row"><span>spec {{ loop.index }}</span><span class="v">{{ f }}</span></div>
+          <div class="row"><span>{{ feature_row_prefix }} {{ loop.index }}</span><span class="v">{{ f }}</span></div>
 {% endfor -%}
           <div class="stars">★ ★ ★ ★ ★ — {{ review_count_short }}</div>
         </div>
 
         <!-- wax seal price -->
         <div class="wax-seal">
-          <div class="label">today only</div>
+          <div class="label">{{ wax_seal_label }}</div>
           <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span></div>
-          <div class="ribbon">on amazon</div>
+          <div class="ribbon">{{ wax_seal_ribbon }}</div>
         </div>
 
         <!-- scroll CTA -->
         <div class="scroll-cta">
-          take it home <span class="arrow">↘</span>
-          <span class="src">tap → amazon</span>
+          {{ cta_primary }} <span class="arrow">↘</span>
+          <span class="src">{{ cta_secondary }}</span>
         </div>
       </div>
     </div>

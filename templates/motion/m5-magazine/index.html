@@ -214,27 +214,23 @@
         <div class="masthead">
           <div class="top-rule"></div>
           <div class="row">
-            <div>Vol. XIV — May 2026</div>
-            <div>The Editor's Pick</div>
-            <div>Online · May 2026</div>
+            <div>{{ masthead_vol }}</div>
+            <div>{{ tagline }}</div>
+            <div>{{ masthead_pre }}</div>
           </div>
           <div style="height:6px;"></div>
-          <div class="nameplate">Kitchen Finds<span style="font-style:normal;color:#b8410e;">.</span></div>
+          <div class="nameplate">{{ masthead_name }}<span style="font-style:normal;color:#b8410e;">.</span></div>
           <div class="bottom-rule"></div>
         </div>
 
-        <div class="tagline">The Editor's Question</div>
+        <div class="tagline">{{ tagline }}</div>
 
         <div class="headline">
-          An honest<br>
-          little<br>
-          <em>find.</em>
+          {{ headline_html | safe }}
         </div>
 
         <div class="byline">
-          By the Kitchen Finds desk —<br>
-          tested by {{ review_count_long }}<br>
-          home readers.
+          {{ byline_text }}
         </div>
 
         <div class="product-stage">
@@ -242,21 +238,21 @@
         </div>
 
         <div class="callout">
-          <div class="text">"You don't think about it — it just works, every time."</div>
-          <div class="attr">— A Reader, Verified</div>
+          <div class="text">&ldquo;{{ pull_quote }}&rdquo;</div>
+          <div class="attr">{{ pull_quote_attr }}</div>
         </div>
 
         <div class="footer">
           <div class="footer-col">
-            <div class="label">The Object</div>
+            <div class="label">{{ section_label_object }}</div>
             <div class="value">{{ product_short_name }}<br><sub>{{ product_subline }}</sub></div>
           </div>
           <div class="footer-col">
-            <div class="label">The Verdict</div>
+            <div class="label">{{ section_label_verdict }}</div>
             <div class="value">★ {{ rating }}<br><sub>{{ review_count_short }} reviews</sub></div>
           </div>
           <div class="footer-col cta">
-            <div class="label">The Price</div>
+            <div class="label">{{ section_label_price }}</div>
             <div class="value">${{ price_dollars }}.{{ price_cents }}</div>
           </div>
         </div>

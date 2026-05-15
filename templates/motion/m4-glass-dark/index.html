@@ -70,11 +70,13 @@
         letter-spacing: -3px;
         color: #fff;
       }
-      .brand-strip .title .gold {
+      .brand-strip .title .gold,
+      .brand-strip .title .emph {
         background: linear-gradient(135deg, #FFE082 0%, #FFB300 50%, #FF8F00 100%);
         -webkit-background-clip: text;
         background-clip: text;
         -webkit-text-fill-color: transparent;
+        font-style: normal;
       }
       .brand-strip .sub {
         margin-top: 18px;
@@ -263,8 +265,8 @@
         <div class="halo"></div>
 
         <div class="brand-strip">
-          <div class="pre">Kitchen Finds · Premium Pick</div>
-          <div class="title">EDITOR'S<br><span class="gold">PICK.</span></div>
+          <div class="pre">{{ eyebrow }}</div>
+          <div class="title">{{ headline_html | safe }}</div>
           <div class="sub">{{ features|join(" · ") }}</div>
         </div>
 
@@ -286,7 +288,7 @@
         </div>
 
         <div class="spec-card glass">
-          <div class="label">SPEC</div>
+          <div class="label">{{ section_label_features }}</div>
 {% for f in features[:4] -%}
           <div class="row"><span>{{ loop.index }}</span><span class="v">{{ f }}</span></div>
 {% endfor -%}
@@ -294,13 +296,13 @@
 
         <div class="cta-card glass">
           <div class="price-block">
-            <div class="label">Today on Amazon</div>
+            <div class="label">{{ section_label_price }}</div>
             <div class="price">${{ price_dollars }}<span class="cents">.{{ price_cents }}</span>{% if strike_price %}<span class="strike">${{ strike_price }}</span>{% endif %}</div>
           </div>
-          <div class="btn">SHOP <span class="arr">→</span></div>
+          <div class="btn">{{ cta_primary }} <span class="arr">→</span></div>
         </div>
 
-        <div class="corner-brand">— A Kitchen Finds Pick —</div>
+        <div class="corner-brand">— {{ masthead_name }} —</div>
       </div>
     </div>
 
