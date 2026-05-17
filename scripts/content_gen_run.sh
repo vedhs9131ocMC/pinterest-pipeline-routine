@@ -12,15 +12,29 @@ source venv/bin/activate
 LOG_DIR=/var/log/pinterest-pipeline
 mkdir -p "$LOG_DIR"
 
+# Patch 2026-05-17: pre-kill any stale content_gen procs from a prior hung run
+# (history: 2026-05-13..05-16 every run exited 143 = SIGTERM from cron overlap).
+STALE_PIDS=$(pgrep -f "daily_content_gen.py" || true)
+if [ -n "$STALE_PIDS" ]; then
+  echo "[$(date -u +%FT%TZ)] killing stale daily_content_gen pids: $STALE_PIDS" \
+    | tee -a "$LOG_DIR/content-gen.log" "$LOG_DIR/content-gen-heartbeat.log"
+  kill -9 $STALE_PIDS 2>/dev/null || true
+  sleep 2
+fi
+
 # Pre-render guard (added 2026-05-15): assert templates have NO hardcoded literals
 # before producing any motion pin. See feedback_audit_template_hardcoded_before_widening_pool.md
 # for the rule and the 2026-05-13 + 2026-05-15 regression history.
 if ! python tests/test_no_template_literals.py >> "$LOG_DIR/content-gen.log" 2>&1; then
-  echo "[$(date -u +%FT%TZ)] FAIL pre-render lint — templates have hardcoded literals; aborting content-gen"     | tee -a "$LOG_DIR/content-gen.log" "$LOG_DIR/content-gen-heartbeat.log"
+  echo "[$(date -u +%FT%TZ)] FAIL pre-render lint — templates have hardcoded literals; aborting content-gen" \
+    | tee -a "$LOG_DIR/content-gen.log" "$LOG_DIR/content-gen-heartbeat.log"
   exit 1
 fi
 
-python scripts/daily_content_gen.py >> "$LOG_DIR/content-gen.log" 2>&1
+# Patch 2026-05-17: hard 90-min wall-clock cap so a hung Playwright/HyperFrames render
+# cannot pile up across the next 24h cron fire.
+timeout --signal=TERM --kill-after=30s 5400 \
+  python scripts/daily_content_gen.py >> "$LOG_DIR/content-gen.log" 2>&1
 EXIT=$?
 echo "[$(date -u +%FT%TZ)] content-gen exit=$EXIT" >> "$LOG_DIR/content-gen-heartbeat.log"
 exit $EXIT

@@ -68,7 +68,7 @@ def render_pin(
             # but NOT for every cross-origin network request to settle. Avoids hangs
             # when Google Fonts CDN is slow / partially blocked / DNS resolving slow.
             # The fallback timeout of 15s caps catastrophic stalls.
-            page.goto(f"file:///{rendered_html_path.as_posix()}", wait_until="load", timeout=15000)
+            page.goto(f"file:///{rendered_html_path.as_posix()}", wait_until="load", timeout=60000)
             # Brief settle for any fonts that DID load + final paint.
             page.wait_for_timeout(800)
             page.screenshot(
