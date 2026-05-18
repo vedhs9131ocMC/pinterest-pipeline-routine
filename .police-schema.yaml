@@ -59,4 +59,25 @@ log_signals:
       3. Update lib/pinterest_browser_poster.py selectors to match current DOM
       4. Smoke-test: python scripts/run_batch.py --count 1
 
+  - chain_id: pinterest-cron-paused-abandoned
+    # 2026-05-18 [flint]: detect crons commented out >6h with no follow-up commit.
+    # Origin bug: 2026-05-15 publish cron paused with note "pending MC approval gate build",
+    # work never happened, queue sat for 3 days. Detector cron writes hourly to paused-cron.log
+    # when any `^#PAUSED ` line exists in crontab. 6 consecutive hourly samples = paused >6h.
+    log: /var/log/pinterest-pipeline/paused-cron.log
+    pattern: 'paused-cron-detected'
+    consecutive_matches: 6
+    severity: high
+    division: talon  # SSH inspect crontab + decide: complete the work OR uncomment OR remove
+    summary_template: "Pinterest cron paused >6h with no follow-up — either finish the pause-justifying work or uncomment + remove the dead pause"
+    recovery_action: |
+      crontab has a #PAUSED comment that's been there >6h. Either:
+      1. Complete the work that justified the pause, then uncomment:
+         crontab -l | sed 's|^#PAUSED [0-9-]* [^#]*# ||' | crontab -
+      2. Or remove the pause if the work is no longer relevant.
+      Inspect the pause reason:
+         crontab -l | grep '^#PAUSED'
+      Read latest detector entries:
+         tail -10 /var/log/pinterest-pipeline/paused-cron.log
+
 owner: harto

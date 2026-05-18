@@ -22,6 +22,20 @@ if [ -n "$STALE_PIDS" ]; then
   sleep 2
 fi
 
+# Patch 2026-05-18 [flint]: also kill orphan chrome-headless-shell processes from prior failures.
+# When daily_content_gen.py is SIGTERM'd by timeout (exit=143), the chrome-headless-shell
+# subprocesses it spawned can survive as zombies, accumulating CPU + GPU pressure.
+# Observed 2026-05-18: 26 zombies / load avg 11.41 on 2-core VPS, causing fresh renders
+# to slow past the 480s motion_render timeout. Real root cause of "rendered=0" epidemic.
+STALE_CHROME=$(pgrep -f "chrome-headless-shell" || true)
+if [ -n "$STALE_CHROME" ]; then
+  CHROME_COUNT=$(echo "$STALE_CHROME" | wc -w)
+  echo "[$(date -u +%FT%TZ)] killing $CHROME_COUNT orphan chrome-headless-shell pids: $STALE_CHROME" \
+    | tee -a "$LOG_DIR/content-gen.log"
+  kill -9 $STALE_CHROME 2>/dev/null || true
+  sleep 2
+fi
+
 # Pre-render guard (added 2026-05-15): assert templates have NO hardcoded literals
 # before producing any motion pin. See feedback_audit_template_hardcoded_before_widening_pool.md
 # for the rule and the 2026-05-13 + 2026-05-15 regression history.

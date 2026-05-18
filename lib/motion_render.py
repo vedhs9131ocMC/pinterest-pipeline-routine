@@ -56,6 +56,61 @@ class MotionRenderError(Exception):
     pass
 
 
+
+class NoTemplateForCategoryError(MotionRenderError):
+    """Raised when no template has the product category in its allowed_categories list.
+    Caller should write the pin to data/rejected/ with reason=category_mismatch."""
+    pass
+
+
+_TEMPLATE_META_CACHE: dict[str, dict] = {}
+
+
+def _load_template_meta(name: str) -> dict:
+    """Load and cache meta.json for a template."""
+    if name in _TEMPLATE_META_CACHE:
+        return _TEMPLATE_META_CACHE[name]
+    import json
+    meta_path = TEMPLATES_DIR / name / "meta.json"
+    if not meta_path.exists():
+        meta = {}
+    else:
+        try:
+            meta = json.loads(meta_path.read_text())
+        except Exception as e:
+            logger.warning(f"meta.json parse failed for {name}: {e}")
+            meta = {}
+    _TEMPLATE_META_CACHE[name] = meta
+    return meta
+
+
+def templates_for_category(category: str, pool: list[str] | None = None) -> list[str]:
+    """Filter template pool to those whose meta.json declares category in allowed_categories.
+
+    If a template's meta.json lacks `allowed_categories` field, treat as PERMISSIVE
+    (allows all categories) - preserves backward compat for templates not yet annotated.
+    A template explicitly declaring `allowed_categories: []` is treated as ZERO categories.
+
+    Raises NoTemplateForCategoryError if no template in pool allows this category.
+    """
+    base = pool or ALL_TEMPLATES
+    allowed = []
+    for name in base:
+        meta = _load_template_meta(name)
+        cats = meta.get("allowed_categories")
+        if cats is None:
+            allowed.append(name)
+        elif category in cats:
+            allowed.append(name)
+    if not allowed:
+        raise NoTemplateForCategoryError(
+            f"no template in pool={base} allows category={category!r}. "
+            f"Either add category to a template's meta.json allowed_categories, "
+            f"or skip this product (write to data/rejected/ with reason=category_mismatch)."
+        )
+    return allowed
+
+
 def _format_review_count_short(n: int) -> str:
     if n >= 1_000_000:
         return f"{n / 1_000_000:.1f}m".replace(".0m", "m")
@@ -219,6 +274,55 @@ def _run_hyperframes_render(scratch_dir: Path, timeout_s: int = 480) -> Path:
     return candidates[0]
 
 
+def _recent_template_uses(days: int = 7) -> dict[str, int]:
+    """Count how often each motion_template appears in data/posted/*.json over last N days.
+
+    Reads posted_at field for time filter; missing posted_at counts the file regardless
+    (conservative - assumes recent).
+    """
+    import json, time
+    posted_dir = ROOT / "data" / "posted"
+    if not posted_dir.exists():
+        return {}
+    cutoff = time.time() - days * 86400
+    counts: dict[str, int] = {}
+    for p in posted_dir.glob("*.json"):
+        try:
+            rec = json.loads(p.read_text())
+        except Exception:
+            continue
+        posted_at = rec.get("posted_at", 0)
+        if posted_at and posted_at < cutoff:
+            continue
+        tmpl = rec.get("motion_template")
+        if not tmpl:
+            continue
+        counts[tmpl] = counts.get(tmpl, 0) + 1
+    return counts
+
+
+def apply_cooldown_filter(pool: list[str], max_uses: int = 2, days: int = 7) -> list[str]:
+    """Filter pool to templates used fewer than max_uses times in last N days.
+
+    Returns filtered pool. If all templates exceed cooldown (rare on small pools),
+    returns the least-used template as fallback so something still ships.
+    """
+    if not pool:
+        return pool
+    counts = _recent_template_uses(days=days)
+    eligible = [t for t in pool if counts.get(t, 0) < max_uses]
+    if eligible:
+        return eligible
+    # All templates exhausted - return least-used (graceful degradation)
+    pool_with_counts = sorted(pool, key=lambda t: counts.get(t, 0))
+    logger.warning(
+        f"all templates in pool={pool} exceeded cooldown ({max_uses} uses in {days}d); "
+        f"falling back to least-used: {pool_with_counts[0]} ({counts.get(pool_with_counts[0], 0)} uses)"
+    )
+    return [pool_with_counts[0]]
+
+
+
 def render_motion_pin(
     *,
     product: dict[str, Any],
@@ -227,6 +331,7 @@ def render_motion_pin(
     output_mp4: Path,
     template_choice: str | None = None,
     template_pool: list[str] | None = None,
+    category: str | None = None,
 ) -> dict[str, Any]:
     """
     Render a motion pin video for `slug`. Returns dict with chosen template + mp4 path + context.
@@ -235,6 +340,17 @@ def render_motion_pin(
     `output_mp4` is the permanent destination — directory will be created if needed.
     """
     pool = template_pool or ALL_TEMPLATES
+    if category and not template_choice:
+        # 2026-05-18 [flint]: filter pool by allowed_categories from each template meta.json.
+        # Prevents Ring Doorbell + Kitchen Finds bug class. If no template allows this product
+        # category, raises NoTemplateForCategoryError for caller to write to data/rejected/.
+        pool = templates_for_category(category, pool=pool)
+    if not template_choice:
+        # 2026-05-18 [flint]: cooldown filter - each template max 2x in last 7d. Forces
+        # rotation across the 5-template pool so the "identical headline across 3 products"
+        # bug class (caused by hardcoded headlines inside m5-magazine) can't manifest.
+        # Real fix is per-product copy_gen.py; this prevents the bug until that lands.
+        pool = apply_cooldown_filter(pool, max_uses=2, days=7)
     chosen = template_choice or random.choice(pool)
     template_dir = TEMPLATES_DIR / chosen
     if not template_dir.exists():

@@ -41,7 +41,7 @@ from lib.config import (  # noqa: E402
     amazon_url,
 )
 from lib.keyword_rotation import todays_category  # noqa: E402
-from lib.motion_render import MotionRenderError, render_motion_pin  # noqa: E402
+from lib.motion_render import MotionRenderError, NoTemplateForCategoryError, render_motion_pin  # noqa: E402
 from lib.render import render_pin  # noqa: E402
 
 logging.basicConfig(
@@ -354,10 +354,23 @@ def render_one(asin: str, category: str) -> dict | None:
             slug=slug,
             source_image=src_path,
             output_mp4=out_mp4,
+            category=category,
         )
         pending_record["video_path"] = f"assets/motion_{slug}.mp4"
         pending_record["motion_template"] = render_info["template"]
         log.info(f"  motion_render OK: template={render_info['template']}")
+    except NoTemplateForCategoryError as e:
+        # 2026-05-18 [flint]: write to data/rejected/ with explicit reason so this product+category
+        # combo doesn't keep getting re-scraped (dedup checks rejected/ too).
+        log.warning(f"  category_mismatch: {e}")
+        rejected_path = REJECTED / f"{slug}.json"
+        rejected_path.parent.mkdir(parents=True, exist_ok=True)
+        rejected_record = dict(pending_record)
+        rejected_record["rejected_at"] = time.time()
+        rejected_record["rejected_reason"] = "category_mismatch"
+        rejected_record["rejected_detail"] = str(e)
+        rejected_path.write_text(json.dumps(rejected_record, indent=2, ensure_ascii=False))
+        return None
     except (MotionRenderError, Exception) as e:
         log.warning(f"  motion_render failed - skipping pin (no static fallback): {e}")
         return None

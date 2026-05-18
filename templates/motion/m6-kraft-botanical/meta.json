@@ -1,5 +1,9 @@
 {
   "id": "m6-kraft-botanical",
   "name": "m6-kraft-botanical",
-  "createdAt": "2026-05-11T17:00:00Z"
+  "createdAt": "2026-05-11T17:00:00Z",
+  "allowed_categories": [
+    "kitchen"
+  ],
+  "category_lock_reason": "2026-05-18: locked to kitchen until copy_gen.py lands. Hardcoded Kitchen Finds masthead + editorial voice in post-detox templates causes mismatch for non-kitchen products (e.g. Ring Doorbell, Rust-Oleum spray paint). See vault/meta/feedback/flint-behavior/feedback_audit_template_hardcoded_before_widening_pool.md"
 }
