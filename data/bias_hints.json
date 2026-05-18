@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-05-18T07:30:00Z",
+  "source_recommendation": "(initial empty state — no Athena rec applied yet)",
+  "template_weights": {},
+  "category_weights": {},
+  "notes": "2026-05-18 — initialized empty by Flint. compass-consumer will populate on first BIAS recommendation."
+}

@@ -323,6 +323,62 @@ def apply_cooldown_filter(pool: list[str], max_uses: int = 2, days: int = 7) -> 
 
 
 
+def _load_bias_hints() -> dict:
+    """Read /root/repos/pinterest-pipeline-routine/data/bias_hints.json if present + fresh.
+
+    Returns empty dict if file missing, malformed, or updated_at >30d old. Pipeline must
+    NEVER crash on bias_hints issues — silent fallback to uniform is the rule.
+    """
+    import json, time
+    from datetime import datetime, timezone
+    bias_path = ROOT / "data" / "bias_hints.json"
+    if not bias_path.exists():
+        return {}
+    try:
+        data = json.loads(bias_path.read_text())
+    except Exception as e:
+        logger.warning(f"bias_hints.json parse failed: {e} - using uniform weights")
+        return {}
+    if data.get("schema_version") != "1.0":
+        logger.warning(f"bias_hints.json schema_version unrecognized: {data.get('schema_version')!r} - using uniform")
+        return {}
+    updated_at = data.get("updated_at")
+    if updated_at:
+        try:
+            updated_dt = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+            age_days = (datetime.now(timezone.utc) - updated_dt).total_seconds() / 86400
+            if age_days > 30:
+                logger.warning(f"bias_hints.json stale ({age_days:.1f}d old) - using uniform weights")
+                return {}
+        except Exception as e:
+            logger.warning(f"bias_hints.json updated_at parse failed: {e} - using uniform")
+            return {}
+    return data
+
+
+def weighted_choice(pool: list[str]) -> str:
+    """random.choice(pool), but biased by bias_hints.json template_weights when present.
+
+    Weights default to 1.0 for any template not explicitly listed. Returns string template id.
+    Never raises - falls back to uniform on any anomaly.
+    """
+    if not pool:
+        raise MotionRenderError("weighted_choice: empty pool")
+    bias = _load_bias_hints()
+    weights_map = bias.get("template_weights") or {}
+    if not weights_map:
+        return random.choice(pool)
+    weights = [float(weights_map.get(t, 1.0)) for t in pool]
+    # Clamp defensively (in case bias_hints has out-of-range values)
+    weights = [max(0.1, min(3.0, w)) for w in weights]
+    if all(w == weights[0] for w in weights):
+        return random.choice(pool)  # uniform = fast path
+    chosen = random.choices(pool, weights=weights, k=1)[0]
+    logger.info(f"weighted_choice: pool={pool} weights={weights} -> {chosen}")
+    return chosen
+
+
+
 def render_motion_pin(
     *,
     product: dict[str, Any],
@@ -351,7 +407,9 @@ def render_motion_pin(
         # bug class (caused by hardcoded headlines inside m5-magazine) can't manifest.
         # Real fix is per-product copy_gen.py; this prevents the bug until that lands.
         pool = apply_cooldown_filter(pool, max_uses=2, days=7)
-    chosen = template_choice or random.choice(pool)
+    # 2026-05-18 [flint]: weighted_choice respects bias_hints.json (written by compass-consumer
+    # from Athena recommendations). Falls back to uniform random when bias file missing/stale.
+    chosen = template_choice or weighted_choice(pool)
     template_dir = TEMPLATES_DIR / chosen
     if not template_dir.exists():
         raise MotionRenderError(f"template not found: {template_dir}")
